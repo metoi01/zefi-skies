@@ -70,6 +70,8 @@ Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults Lo
 
 PlayMode tests render real frames, so they need a GPU (do not pass `-nographics`). `-runTests` exits by itself; do not add `-quit`.
 
+Last full run (Unity 6000.3.29f1, Windows): EditMode 1039 tests, 1037 passed, 2 skipped (long simulations that only run when selected), 0 failed, about 2.5 minutes. PlayMode 566 tests, 524 passed, 42 skipped (screenshot and measurement tests that only run when selected), 0 failed, about 12 minutes.
+
 ## Architecture
 
 - **Pure C# cores** in `Assets/Scripts/Core` (`Chunks`, `Chase`, `Input`, `Motion`, `Score`, `Visual`): road-piece selection and passability rules, scoring, Flow/Fever, stumble rules, input recognition and the spring model. Almost all of it has no `UnityEngine` dependency and is tested in EditMode without a scene.
