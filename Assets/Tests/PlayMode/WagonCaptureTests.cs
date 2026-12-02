@@ -161,7 +161,9 @@ namespace Bendrunner.Tests.Variety
                         Color32[] frame = Save(w.Pixel, W, H, "wagon_" + b + "_" + Slugs[b] + "_" + tags[d]);
                         if (d == 0)
                         {
-                            int run = SideRun(frame, W, H, 520, b);
+                            // Tek satir (520) kare zamanlamasi ve dithering'e duyarli (ayni kurulumda 33-36 px oynadi): 516-524 satirlarinin en iyisi.
+                            int run = 0;
+                            for (int row = 516; row <= 524; row += 2) run = Mathf.Max(run, SideRun(frame, W, H, row, b));
                             Debug.Log("[WAGON-SIDE] " + Slugs[b] + " telefon y=520 yan yuz " + run + " px");
                             // Tasarim hedefi >= 36 px (olculen 36-42, Gun batimi 36); esik 34: kare dithering'i 1-2 piksel oynatir, pay birakilir.
                             Assert.GreaterOrEqual(run, 34, Slugs[b] + ": telefonda y=520'de yan yuz >= 34 px (hedef 36)");
@@ -225,11 +227,11 @@ namespace Bendrunner.Tests.Variety
                         cc.enabled = true;
                         _made.Remove(solo);
                         Object.Destroy(solo);
-                        // Vagon-Block karsilastirmasi: orta seritte vagon, sol seritte ayni z'de Block (ikisi de carpilir yan yuz; vagonun
-                        // ustu basilir yesil, Block'un ustu engel).
-                        solo = PlaceWagon(w, b, 1, 7f, 24f);
+                        // Vagon-Block karsilastirmasi: sag seritte vagon, sol seritte vagon govdesinin yaninda Block (ikisi de carpilir yan
+                        // yuz; vagonun ustu basilir yesil, Block'un ustu engel). Pufo orta seritte.
+                        solo = PlaceWagon(w, b, 2, 8f, 24f);
                         GameObject block = ObstacleFactory.Create(ObstacleKind.Block, b);
-                        block.transform.position = new Vector3(WorldLayout.LaneX(0), 0f, w.Player.player.transform.position.z + 15f);
+                        block.transform.position = new Vector3(WorldLayout.LaneX(0), 0f, w.Player.player.transform.position.z + 18f);
                         _made.Add(block);
                         Save(w.Pixel, W, H, "wagon_" + b + "_" + Slugs[b] + "_vs_block_" + tags[d]);
                         _made.Remove(solo);
@@ -329,21 +331,21 @@ namespace Bendrunner.Tests.Variety
         }
 
         // Telefon karesinde (PNG satiri y, ustten) sol yarida en uzun "vagon yani" ardisik piksel sayisi: biyom boyasi, kusak, pencere
-        // ve koyu esik/kenar seridi (PixelToon golge bantlari icin x1, x0,9, x0,83 tonlari; RGB uzakligi <= 28).
+        // ve koyu esik/kenar seridi (PixelToon golge bantlari: isik, ShadeMid ve ShadeDark carpanlari; RGB uzakligi <= 28).
         private static int SideRun(Color32[] px, int W, int H, int pngRow, int biome)
         {
             WagonFactory.Livery l = WagonFactory.LiveryFor(biome);
             Color32[] family = { l.Body, l.Trim, l.Window, Palette.ObstacleDark, Palette.Shadow, Palette.Ink };
-            float[] shades = { 1f, 0.9f, 0.83f };
+            Vector3[] shades = { Vector3.one, new Vector3(0.86f, 0.83f, 0.92f), new Vector3(0.66f, 0.62f, 0.78f) };
             int ty = H - 1 - pngRow, best = 0, cur = 0;
             for (int x = 0; x < W / 2; x++)
             {
                 Color32 c = px[ty * W + x];
                 bool side = false;
                 foreach (Color32 f in family)
-                    foreach (float k in shades)
+                    foreach (Vector3 k in shades)
                     {
-                        float dr = c.r - f.r * k, dg = c.g - f.g * k, db = c.b - f.b * k;
+                        float dr = c.r - f.r * k.x, dg = c.g - f.g * k.y, db = c.b - f.b * k.z;
                         if (dr * dr + dg * dg + db * db <= 28f * 28f) side = true;
                     }
                 cur = side ? cur + 1 : 0;
