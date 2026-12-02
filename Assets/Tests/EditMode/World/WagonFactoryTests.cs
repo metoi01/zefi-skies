@@ -9,9 +9,10 @@ using UnityEngine;
 namespace Bendrunner.Tests.World
 {
     /// <summary>
-    /// Vagon gorseli: mesh butcesi (&lt;= 300 kose, modul &lt;= 120), tek pass malzeme,
-    /// 5 biyom icin 5 mesh, ust yuz her yol rengine karsi dE >= 15 (CIE76) ve adacayindan uzak, rampa = ust yuz x 0,90, rampa
-    /// tabani lavanta bant, rampa ucu lavanta noktalar, yan ve uc yuz = engel ailesi, mesh yuksekligi GroundField (Deck) profiliyle
+    /// Vagon gorseli: mesh butcesi (&lt;= 450 kose, modul &lt;= 120), tek pass malzeme,
+    /// 5 biyom icin 5 mesh (ayni vagon silueti, biyom boyasi), ust yuz her yol rengine karsi dE >= 15 (CIE76) ve adacayindan uzak,
+    /// rampa = ust yuz x 0,86, rampa tabani lavanta bant, rampa ucu noktalar, yan ve uc yuz = biyom boyasi + koyu esik/tekerlek,
+    /// vagon ayrintilari (boji tekerlekleri, pencere sirasi, kusak), mesh yuksekligi GroundField (Deck) profiliyle
     /// ayni ve ObstacleFactory kaydi (tag, trigger, yan duvarlar). Mutasyonlar (elle denendi, kirmizi dondu): rampa yuksekligi
     /// 0,9 x; ust yuz rengi = yol kremi; Wagon IsPlain disi (WorldOutlined 2 pass); rampa rengi = ust yuz.
     /// </summary>
@@ -23,8 +24,10 @@ namespace Bendrunner.Tests.World
 
         // ---------------------------------------------------------------- butce
 
+        // Sinir 300'den 450'ye (gerekce): vagon siluetinin bojileri (8 sekizgen tekerlek + kiris) ve rampasiz uc ayrintilari
+        // (tampon, kavrama, merdiven) vagon basina bir kez eklenir; modul siniri (120) ayni kalir. Ekranda en cok 3 vagon: <= +2000 kose.
         [Test]
-        public void EveryMesh_IsAtMostThreeHundredVertices_AcrossLengthsFlagsAndBiomes()
+        public void EveryMesh_IsAtMostFourHundredFiftyVertices_AcrossLengthsFlagsAndBiomes()
         {
             byte[] flagSets = { 0, Front, Back, Both };
             int worst = 0;
@@ -36,8 +39,8 @@ namespace Bendrunner.Tests.World
                     for (float len = 12f; len <= 30f + 1e-3f; len += 0.5f)
                     {
                         Mesh m = WagonFactory.GetMesh(b, len, flagSets[f]);
-                        Assert.LessOrEqual(m.vertexCount, 300,
-                            m.name + " " + m.vertexCount + " kose (sinir 300)");
+                        Assert.LessOrEqual(m.vertexCount, 450,
+                            m.name + " " + m.vertexCount + " kose (sinir 450)");
                         if (m.vertexCount > worst) { worst = m.vertexCount; worstName = m.name; }
                     }
                 }
@@ -120,24 +123,55 @@ namespace Bendrunner.Tests.World
 
         // ---------------------------------------------------------------- biyom derileri
 
-        // MVP deri indirgemesi: yalniz Sabah (seker vagon) ve Nane (kayik) derisi var; Gun batimi, Alacakaranlik ve Gece Nane derisini
-        // kullanir. Yine de 5 biyom 5 ayri mesh verir (ayni geometri, kendi onbellek girdisi; ust yuz rengi tum biyomlarda ayni).
+        // Her biyom ayni vagon silueti (ayni olculer), kendi boyasi: 5 ayri mesh, 5 ayri govde rengi, ust yuz TopColorFor.
         [Test]
-        public void FiveBiomes_GiveFiveMeshes_TwoSkins_ThreeBiomesReuseTheBoatSkin_WithTheSharedTopColor()
+        public void FiveBiomes_GiveFiveMeshes_SameWagonSilhouette_EachWithItsOwnLivery_AndTheSharedTopColor()
         {
             var seen = new HashSet<Mesh>();
+            var bodies = new HashSet<int>();
+            Bounds first = WagonFactory.GetMesh(0, 24f, Front).bounds;
             for (int b = 0; b < ZoneRules.BiomeCount; b++)
             {
                 Mesh m = WagonFactory.GetMesh(b, 24f, Front);
                 Assert.IsNotNull(m, "biyom " + b);
                 Assert.Greater(m.vertexCount, 0);
                 Assert.IsTrue(seen.Add(m), "biyom " + b + " kendi mesh'i");
-                Assert.AreEqual(b == 0 ? WagonFactory.Skin.Candy : WagonFactory.Skin.Boat, WagonFactory.SkinOf(b), "biyom " + b + " deri");
+                Color32 body = WagonFactory.LiveryFor(b).Body;
+                Assert.IsTrue(bodies.Add((body.r << 16) | (body.g << 8) | body.b), "biyom " + b + " kendi govde rengi");
+                Assert.AreEqual(first.min, m.bounds.min, "biyom " + b + " ayni siluet (min)");
+                Assert.AreEqual(first.max, m.bounds.max, "biyom " + b + " ayni siluet (max)");
                 bool found = false;
                 foreach (Color32 c in TopFlatColors(m, 6.5f, 23f)) if (WithinPercent(c, WagonFactory.TopColorFor(b), 8.3f)) found = true;
                 Assert.IsTrue(found, "biyom " + b + ": ust yuz TopColorFor");
             }
             Assert.AreEqual(5, seen.Count);
+        }
+
+        // Vagon okunurlugu: her biyomda iki boji (her yanda 4 tekerlek), her 6 m modulde her yanda iki pencere, kusak ve koyu esik.
+        [Test]
+        public void EveryBiome_HasBogieWheels_WindowRow_Belt_AndDarkSill()
+        {
+            for (int b = 0; b < ZoneRules.BiomeCount; b++)
+            {
+                Mesh m = WagonFactory.GetMesh(b, 24f, Front);
+                WagonFactory.Livery l = WagonFactory.LiveryFor(b);
+                Vector3[] v = m.vertices;
+                Vector3[] n = m.normals;
+                Color32[] c = m.colors32;
+                int wheelVerts = 0, windowVerts = 0, beltVerts = 0, sillVerts = 0;
+                for (int i = 0; i < v.Length; i++)
+                {
+                    if (n[i].x < 0.99f) continue; // sag yan
+                    if (SameRgb(c[i], Palette.Shadow) && v[i].y < WagonFactory.WheelY + WagonFactory.WheelRadius + 0.01f) wheelVerts++;
+                    if (SameRgb(c[i], l.Window) && v[i].y >= WagonFactory.WindowBottom - 1e-3f) windowVerts++;
+                    if (SameRgb(c[i], l.Trim) && v[i].y >= WagonFactory.BeltBottom - 1e-3f && v[i].y <= WagonFactory.BeltTop + 1e-3f) beltVerts++;
+                    if (SameRgb(c[i], Palette.ObstacleDark) && Mathf.Abs(v[i].y - WagonFactory.BodyBottom) < 1e-3f) sillVerts++;
+                }
+                Assert.AreEqual(4 * 12, wheelVerts, "biyom " + b + ": sag yanda 4 sekizgen tekerlek (2 boji)");
+                Assert.AreEqual(3 * 2 * 4, windowVerts, "biyom " + b + ": 18 m guvertede sag yanda 6 pencere");
+                Assert.AreEqual(4, beltVerts, "biyom " + b + ": sag yanda tek parca kusak");
+                Assert.GreaterOrEqual(sillVerts, 2, "biyom " + b + ": koyu esik bandi");
+            }
         }
 
         [Test]
@@ -226,7 +260,15 @@ namespace Bendrunner.Tests.World
                 Assert.Greater(Distance(deck, sage), 30f, "biyom " + b + ": ust yuz adacayi (RGB uzaklik <= 30 = pay) rengi degil");
                 Assert.GreaterOrEqual(DeltaE(deck, sage), 12f, "biyom " + b + ": ust yuz Accent'ten dE >= 12 (Gece 12,6: koyulasma adacayina yaklastirir; ilk tasarim hedefi ~25 ile celisir)");
                 if (b == 0) Assert.GreaterOrEqual(DeltaE(deck, sage), 20f, "Sabah: ust yuz Accent'ten dE >= 20 (tasarim ayari)");
-                Assert.GreaterOrEqual(Mathf.Min(DeltaE(deck, Palette.ObstacleLavender), DeltaE(deck, Palette.ObstacleDark)), 50f, "biyom " + b + ": ust yuz lavanta yan yuzden guclu ayrik");
+                // Eski kural (ust yuz - lavanta yan yuz >= 50): yan yuz artik biyom boyasi, kural boyaya tasindi; esik ayni (50).
+                Color32 body = WagonFactory.LiveryFor(b).Body;
+                Assert.GreaterOrEqual(Mathf.Min(DeltaE(deck, body), DeltaE(deck, Palette.ObstacleDark)), 50f, "biyom " + b + ": ust yuz yan yuz boyasindan ve kenar seridinden guclu ayrik");
+                float minBodyRoad = float.MaxValue;
+                foreach (Color32 r in roads) minBodyRoad = Mathf.Min(minBodyRoad, DeltaE(body, r));
+                TestContext.WriteLine("[WAGON-DE] biyom " + b + ": govde " + Hex(body) + " ust yuz dE " + DeltaE(deck, body).ToString("0.0") + ", en yakin yol dE "
+                    + minBodyRoad.ToString("0.0") + ", Accent RGB " + Distance(body, sage).ToString("0"));
+                Assert.GreaterOrEqual(minBodyRoad, 15f, "biyom " + b + ": govde boyasi yoldan ayrik (dE >= 15)");
+                Assert.Greater(Distance(body, sage), 30f, "biyom " + b + ": govde boyasi adacayi payina girmez");
                 Assert.IsTrue(SameRgb(deck, WagonFactory.TopColorFor(b)) || WithinPercent(deck, WagonFactory.TopColorFor(b), 0.5f), "biyom " + b + ": mesh ust yuzu TopColorFor");
             }
         }
@@ -284,76 +326,94 @@ namespace Bendrunner.Tests.World
             }
         }
 
+        // Yan yuz telefonda okunur kalir (eski olcut: dik yan yuz >= 2,2 m). Vagon govdesi artik boji tekerleklerinin ustunde durur:
+        // boyali panel + koyu esik ustten >= 2,0 m dik, altinda tekerlekler yola (y <= 0,05) iner; yan siluet yine yere kadar kapali.
         [Test]
-        public void Boat_SideStaysVertical_ForMostOfTheHeight_SoTheSideFaceIsReadable()
-        {
-            foreach (int b in new[] { 1, 2, 3, 4 })
-            {
-                Mesh m = WagonFactory.GetMesh(b, 24f, Front);
-                Vector3[] v = m.vertices;
-                Vector3[] n = m.normals;
-                float lowestVertical = float.MaxValue;
-                for (int i = 0; i < v.Length; i++)
-                    if (n[i].x > 0.99f && v[i].z > 7f && v[i].z < 23f && Mathf.Abs(v[i].x - WagonFactory.HalfWidth) < 0.02f)
-                        lowestVertical = Mathf.Min(lowestVertical, v[i].y);
-                float height = WagonFactory.TopY - lowestVertical;
-                TestContext.WriteLine("[WAGON-SIDE] biyom " + b + ": dik yan yuz " + height.ToString("0.00") + " m (ustten)");
-                Assert.GreaterOrEqual(height, 2.2f, "biyom " + b + ": kayik yan yuzu ustten en az 2,2 m dik (telefonda y=520'de >= 36 px)");
-            }
-        }
-
-        [Test]
-        public void TopFace_IsRoadFamily_SideAndEndFaces_AreObstacleFamily()
+        public void Side_BodyIsTallAndVertical_AndWheelsReachTheRoad()
         {
             for (int b = 0; b < ZoneRules.BiomeCount; b++)
             {
                 Mesh m = WagonFactory.GetMesh(b, 24f, Front);
-                Color32 deckTop = WagonFactory.TopColorFor(b), rampTop = WagonFactory.RampColorFor(b);
-                Color32 lav = Palette.ObstacleLavender, dark = Palette.ObstacleDark;
-                bool boat = WagonFactory.SkinOf(b) == WagonFactory.Skin.Boat;
                 Vector3[] v = m.vertices;
-                Vector3[] n = m.normals;
-                Color32[] c = m.colors32;
                 int[] t = m.triangles;
-                int topTris = 0, sideTris = 0, capTris = 0;
+                float lowestBody = float.MaxValue, lowestAny = float.MaxValue;
                 for (int i = 0; i < t.Length; i += 3)
                 {
-                    int a0 = t[i];
-                    Vector3 centroid = (v[t[i]] + v[t[i + 1]] + v[t[i + 2]]) / 3f;
-                    Vector3 fn = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).normalized;
-                    Color32 col = c[a0];
-                    if (centroid.y > 0.05f && fn.y > 0.9f)
-                    {
-                        // Ust yuz: guverte TopColor, rampa RampColor (+-%8 derz tonu); rampa tabani bandi lavanta; Nane'de kenar seridi (0,40 m) koyu.
-                        topTris++;
-                        bool edge = boat && Mathf.Abs(centroid.x) > WagonFactory.HalfWidth - WagonFactory.EdgeStripWidth - 0.001f;
-                        bool footBand = centroid.z < WagonFactory.RampBandLength + 0.01f;
-                        if (footBand) Assert.IsTrue(SameRgb(col, lav), "biyom " + b + ": rampa taban bandi ObstacleLavender");
-                        else if (edge) Assert.IsTrue(SameRgb(col, dark), "biyom " + b + ": kenar seridi ObstacleDark");
-                        else Assert.IsTrue(WithinPercent(col, centroid.z < WagonFactory.RampLength ? rampTop : deckTop, 8.7f),
-                            "biyom " + b + ": ust yuz TopColor/RampColor +-%8, renk " + col.r + "," + col.g + "," + col.b + " z " + centroid.z.ToString("0.0"));
-                    }
-                    else if (Mathf.Abs(fn.x) > 0.95f)
-                    {
-                        sideTris++;
-                        Assert.IsTrue(SameRgb(col, lav) || SameRgb(col, dark), "biyom " + b + ": yan yuz engel ailesi");
-                    }
-                    else if (fn.z > 0.95f && centroid.z > 20f)
-                    {
-                        capTris++;
-                        Assert.IsTrue(SameRgb(col, lav) || SameRgb(col, dark), "biyom " + b + ": uc yuz engel ailesi");
-                    }
+                    Vector3 a = v[t[i]], b1 = v[t[i + 1]], c = v[t[i + 2]];
+                    Vector3 fn = Vector3.Cross(b1 - a, c - a).normalized;
+                    float cz = (a.z + b1.z + c.z) / 3f;
+                    if (fn.x < 0.99f || cz < 7f || cz > 23f) continue; // sag yan, duz guverte boyunca (rampa haric)
+                    float low = Mathf.Min(a.y, Mathf.Min(b1.y, c.y));
+                    bool onBody = Mathf.Abs(a.x - WagonFactory.HalfWidth) < 0.02f && Mathf.Abs(b1.x - WagonFactory.HalfWidth) < 0.02f && Mathf.Abs(c.x - WagonFactory.HalfWidth) < 0.02f;
+                    if (onBody) lowestBody = Mathf.Min(lowestBody, low);
+                    lowestAny = Mathf.Min(lowestAny, low);
                 }
-                Assert.Greater(topTris, 10, "biyom " + b + " ust yuz ucgenleri");
-                Assert.Greater(sideTris, 10, "biyom " + b + " yan yuz ucgenleri");
-                Assert.Greater(capTris, 0, "biyom " + b + " rampasiz uc yuzu");
+                float height = WagonFactory.TopY - lowestBody;
+                TestContext.WriteLine("[WAGON-SIDE] biyom " + b + ": dik govde yani " + height.ToString("0.00") + " m (ustten), en alt yan " + lowestAny.ToString("0.00"));
+                Assert.GreaterOrEqual(height, 2.0f, "biyom " + b + ": govde yani ustten en az 2,0 m dik");
+                Assert.LessOrEqual(lowestAny, 0.05f, "biyom " + b + ": tekerlekler yola iner");
             }
         }
 
         [Test]
-        public void Boat_HasDarkEdgeStrip_AndNoRailing()
+        public void TopFace_IsRoadFamily_SideAndEndFaces_AreLiveryAndDarkFamily()
         {
-            Mesh m = WagonFactory.GetMesh(1, 24f, Front);
+            for (int b = 0; b < ZoneRules.BiomeCount; b++)
+            {
+                foreach (byte flags in new[] { Front, (byte)0 })
+                {
+                    Mesh m = WagonFactory.GetMesh(b, 24f, flags);
+                    Color32 deckTop = WagonFactory.TopColorFor(b), rampTop = WagonFactory.RampColorFor(b);
+                    Color32 lav = Palette.ObstacleLavender, dark = Palette.ObstacleDark;
+                    WagonFactory.Livery l = WagonFactory.LiveryFor(b);
+                    var family = new List<Color32> { l.Body, l.Trim, l.Window, dark, Palette.Shadow, Palette.Ink, RoadPalette.Scale(l.Body, 0.82f) };
+                    Vector3[] v = m.vertices;
+                    Color32[] c = m.colors32;
+                    int[] t = m.triangles;
+                    int topTris = 0, sideTris = 0, capTris = 0;
+                    for (int i = 0; i < t.Length; i += 3)
+                    {
+                        Vector3 centroid = (v[t[i]] + v[t[i + 1]] + v[t[i + 2]]) / 3f;
+                        Vector3 fn = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]).normalized;
+                        Color32 col = c[t[i]];
+                        if (centroid.y > 0.05f && fn.y > 0.9f)
+                        {
+                            // Ust yuz: guverte TopColor, rampa RampColor (+-%8 derz tonu); rampa tabani bandi lavanta; kenar seridi (0,40 m) koyu.
+                            topTris++;
+                            bool ramp = flags != 0 && centroid.z < WagonFactory.RampLength;
+                            bool edge = Mathf.Abs(centroid.x) > WagonFactory.HalfWidth - WagonFactory.EdgeStripWidth - 0.001f;
+                            bool footBand = ramp && centroid.z < WagonFactory.RampBandLength + 0.01f;
+                            if (footBand) Assert.IsTrue(SameRgb(col, lav), "biyom " + b + ": rampa taban bandi ObstacleLavender");
+                            else if (edge) Assert.IsTrue(SameRgb(col, dark), "biyom " + b + ": kenar seridi ObstacleDark");
+                            else Assert.IsTrue(WithinPercent(col, ramp ? rampTop : deckTop, 8.7f),
+                                "biyom " + b + ": ust yuz TopColor/RampColor +-%8, renk " + col.r + "," + col.g + "," + col.b + " z " + centroid.z.ToString("0.0"));
+                        }
+                        else if (Mathf.Abs(fn.x) > 0.95f)
+                        {
+                            sideTris++;
+                            Assert.IsTrue(family.Exists(x => SameRgb(x, col)), "biyom " + b + ": yan yuz boya/koyu ailesi, renk " + Hex(col));
+                        }
+                        else if (Mathf.Abs(fn.z) > 0.95f && (centroid.z > 20f || flags == 0))
+                        {
+                            capTris++;
+                            Assert.IsTrue(family.Exists(x => SameRgb(x, col)), "biyom " + b + ": uc yuz boya/koyu ailesi, renk " + Hex(col));
+                        }
+                    }
+                    Assert.Greater(topTris, 10, "biyom " + b + " ust yuz ucgenleri");
+                    Assert.Greater(sideTris, 10, "biyom " + b + " yan yuz ucgenleri");
+                    Assert.Greater(capTris, 0, "biyom " + b + " rampasiz uc yuzu");
+                }
+            }
+        }
+
+        [Test]
+        public void EveryBiome_HasDarkEdgeStrip_AndNoRailing()
+        {
+            for (int b = 0; b < ZoneRules.BiomeCount; b++) EdgeStripAndNoRailing(WagonFactory.GetMesh(b, 24f, Front));
+        }
+
+        private static void EdgeStripAndNoRailing(Mesh m)
+        {
             Vector3[] v = m.vertices;
             Color32[] c = m.colors32;
             float maxY = float.MinValue;

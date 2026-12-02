@@ -20,7 +20,8 @@ namespace Bendrunner.Tests.Variety
     /// Vagon gorsel kareleri ve butce olcumu (gercek Level sahnesi, GPU'lu). Oyuncu/kamera vagonla etkilesmez:
     /// vagonlar ObstacleFactory ile kodla, oyuncunun onune yerlestirilir (orta seritte 24 m, sol ve sag seritte 17 m; ekranda 3),
     /// Pufo ve oyun nesneleri gizlenir (cilpak kare). Ciktilar BENDRUNNER_SHOTS altina (docs/art/captures/subway/wagon/ icine
-    /// kopyalanir): wagon_{biyom}_{ad}_{phone|desktop}.png. Butce: donuk karede 3 vagonu kare kare ac/kapa (Draw Calls, Batches,
+    /// kopyalanir): wagon_{biyom}_{ad}_{phone|desktop}.png, Pufo'lu kareler (_pufo_approach, _pufo_deck) ve vagon-Block
+    /// karsilastirmasi (_vs_block). Butce: donuk karede 3 vagonu kare kare ac/kapa (Draw Calls, Batches,
     /// SetPass, Vertices farki), wagon-budget.txt ve [WAGON-BUDGET] satirlari. Grafikli:
     /// -testFilter Bendrunner.Tests.Variety.WagonCaptureTests
     /// </summary>
@@ -160,7 +161,7 @@ namespace Bendrunner.Tests.Variety
                         Color32[] frame = Save(w.Pixel, W, H, "wagon_" + b + "_" + Slugs[b] + "_" + tags[d]);
                         if (d == 0)
                         {
-                            int run = SideRun(frame, W, H, 520);
+                            int run = SideRun(frame, W, H, 520, b);
                             Debug.Log("[WAGON-SIDE] " + Slugs[b] + " telefon y=520 yan yuz " + run + " px");
                             // Tasarim hedefi >= 36 px (olculen 36-42, Gun batimi 36); esik 34: kare dithering'i 1-2 piksel oynatir, pay birakilir.
                             Assert.GreaterOrEqual(run, 34, Slugs[b] + ": telefonda y=520'de yan yuz >= 34 px (hedef 36)");
@@ -224,6 +225,17 @@ namespace Bendrunner.Tests.Variety
                         cc.enabled = true;
                         _made.Remove(solo);
                         Object.Destroy(solo);
+                        // Vagon-Block karsilastirmasi: orta seritte vagon, sol seritte ayni z'de Block (ikisi de carpilir yan yuz; vagonun
+                        // ustu basilir yesil, Block'un ustu engel).
+                        solo = PlaceWagon(w, b, 1, 7f, 24f);
+                        GameObject block = ObstacleFactory.Create(ObstacleKind.Block, b);
+                        block.transform.position = new Vector3(WorldLayout.LaneX(0), 0f, w.Player.player.transform.position.z + 15f);
+                        _made.Add(block);
+                        Save(w.Pixel, W, H, "wagon_" + b + "_" + Slugs[b] + "_vs_block_" + tags[d]);
+                        _made.Remove(solo);
+                        Object.Destroy(solo);
+                        _made.Remove(block);
+                        Object.Destroy(block);
                         foreach (GameObject g in hiddenP) if (g != null) g.SetActive(true);
                         yield return null;
                     }
@@ -316,15 +328,25 @@ namespace Bendrunner.Tests.Variety
             return dst;
         }
 
-        // Telefon karesinde (PNG satiri y, ustten) sol yarida en uzun "engel ailesi mor" ardisik piksel sayisi (yan yuz + kenar seridi).
-        private static int SideRun(Color32[] px, int W, int H, int pngRow)
+        // Telefon karesinde (PNG satiri y, ustten) sol yarida en uzun "vagon yani" ardisik piksel sayisi: biyom boyasi, kusak, pencere
+        // ve koyu esik/kenar seridi (PixelToon golge bantlari icin x1, x0,9, x0,83 tonlari; RGB uzakligi <= 28).
+        private static int SideRun(Color32[] px, int W, int H, int pngRow, int biome)
         {
+            WagonFactory.Livery l = WagonFactory.LiveryFor(biome);
+            Color32[] family = { l.Body, l.Trim, l.Window, Palette.ObstacleDark, Palette.Shadow, Palette.Ink };
+            float[] shades = { 1f, 0.9f, 0.83f };
             int ty = H - 1 - pngRow, best = 0, cur = 0;
             for (int x = 0; x < W / 2; x++)
             {
                 Color32 c = px[ty * W + x];
-                bool purple = c.b - c.g > 20 && c.b >= c.r - 5 && c.b < 200;
-                cur = purple ? cur + 1 : 0;
+                bool side = false;
+                foreach (Color32 f in family)
+                    foreach (float k in shades)
+                    {
+                        float dr = c.r - f.r * k, dg = c.g - f.g * k, db = c.b - f.b * k;
+                        if (dr * dr + dg * dg + db * db <= 28f * 28f) side = true;
+                    }
+                cur = side ? cur + 1 : 0;
                 if (cur > best) best = cur;
             }
             return best;
