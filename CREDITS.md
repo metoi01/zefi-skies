@@ -10,7 +10,7 @@ the game build; they are kept for tests and the editor preview tool.
 
 Every file under `Assets/Audio` is listed here (`Assets/Tests/EditMode/Audio/CreditsTests.cs` checks that each file name
 appears in this document). All of them are CC0 1.0 (public domain dedication); attribution is not required, but the
-creators are credited with thanks. The project files are byte-identical to the downloaded originals.
+creators are credited with thanks.
 
 | Project file | Original file | Creator | Source | License |
 |---|---|---|---|---|
@@ -26,7 +26,7 @@ creators are credited with thanks. The project files are byte-identical to the d
 | `sfx_click.ogg` | Interface Sounds pack (1.0), `click_001.ogg` | Kenney (kenney.nl) | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 
 Note: some Kenney files carry older embedded title tags (for example `lowDown.ogg` is tagged "twobop" and
-`phaseJump1.ogg` is tagged "jump1"). The files were matched to the pack by checksum, so the file names above are correct.
+`phaseJump1.ogg` is tagged "jump1"). The original file names above are correct.
 
 License text: https://creativecommons.org/publicdomain/zero/1.0/
 
