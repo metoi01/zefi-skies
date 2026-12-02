@@ -107,14 +107,24 @@ namespace Bendrunner.Tests.Variety
         }
 
         // Tek vagon (MVP duzeni: yalniz ORTA seritte, yan seritler bos). zRel: oyuncunun z'sine gore vagon basi.
-        private GameObject PlaceWagon(GameWiring w, int biome, int lane, float zRel, float length)
+        private GameObject PlaceWagon(GameWiring w, int biome, int lane, float zRel, float length, byte flags = ObstacleFlags.RampFront)
         {
             float pz = w.Player.player.transform.position.z;
             GameObject go = ObstacleFactory.Create(ObstacleKind.Wagon, biome);
-            ObstacleFactory.SetWagon(go, length, ObstacleFlags.RampFront);
+            ObstacleFactory.SetWagon(go, length, flags);
             go.transform.position = new Vector3(WorldLayout.LaneX(lane), 0f, pz + zRel);
             _made.Add(go);
             return go;
+        }
+
+        // Hemen kaldir: Object.Destroy kare sonunu bekler; ayni karede alinan sonraki karede eski vagon hala cizilirdi (vagon-Block
+        // karelerinde Pufo, onceki karenin guvertesinin icinde kaliyordu).
+        private void RemoveNow(GameObject go)
+        {
+            if (go == null) return;
+            _made.Remove(go);
+            go.SetActive(false);
+            Object.Destroy(go);
         }
 
         private static List<GameObject> HideGameplay(GameWiring w, bool hidePufo = true)
@@ -209,8 +219,7 @@ namespace Bendrunner.Tests.Variety
                         float groundY = w.Player.player.transform.position.y;
                         GameObject solo = PlaceWagon(w, b, 1, 7f, 24f);
                         Save(w.Pixel, W, H, "wagon_" + b + "_" + Slugs[b] + "_pufo_approach_" + tags[d]);
-                        _made.Remove(solo);
-                        Object.Destroy(solo);
+                        RemoveNow(solo);
 
                         solo = PlaceWagon(w, b, 1, -9f, 24f); // rampa -9..-3, guverte -3..+15: Pufo guvertede
                         Transform cam = w.Pixel.TargetCamera.transform;
@@ -225,8 +234,7 @@ namespace Bendrunner.Tests.Variety
                         cc.enabled = false;
                         w.Player.player.transform.position = new Vector3(pp.x, groundY, pp.z);
                         cc.enabled = true;
-                        _made.Remove(solo);
-                        Object.Destroy(solo);
+                        RemoveNow(solo);
                         // Vagon-Block karsilastirmasi: sag seritte vagon, sol seritte vagon govdesinin yaninda Block (ikisi de carpilir yan
                         // yuz; vagonun ustu basilir yesil, Block'un ustu engel). Pufo orta seritte.
                         solo = PlaceWagon(w, b, 2, 8f, 24f);
@@ -234,10 +242,32 @@ namespace Bendrunner.Tests.Variety
                         block.transform.position = new Vector3(WorldLayout.LaneX(0), 0f, w.Player.player.transform.position.z + 18f);
                         _made.Add(block);
                         Save(w.Pixel, W, H, "wagon_" + b + "_" + Slugs[b] + "_vs_block_" + tags[d]);
-                        _made.Remove(solo);
-                        Object.Destroy(solo);
-                        _made.Remove(block);
-                        Object.Destroy(block);
+                        RemoveNow(solo);
+                        RemoveNow(block);
+
+                        // Yan seritte vagon oyuncunun yanindan gecer: govde yani, pencereler, kusak ve boji tekerlekleri Pufo'nun yaninda.
+                        solo = PlaceWagon(w, b, 0, -8f, 24f); // rampa -8..-2, govde -2..+16
+                        Save(w.Pixel, W, H, "wagon_side_pass_" + b + "_" + Slugs[b] + "_" + tags[d]);
+                        RemoveNow(solo);
+
+                        // Oyuncu sol seritteyken orta seritteki vagonun govdesi: kamera CameraFollow'un x izleme payi (SceneBuilder.CameraFollowX = 0,75) kadar kayar.
+                        solo = PlaceWagon(w, b, 1, -4f, 24f); // rampa -4..+2, govde +2..+20
+                        cc.enabled = false;
+                        w.Player.player.transform.position = new Vector3(WorldLayout.LaneX(0), groundY, pp.z);
+                        cc.enabled = true;
+                        cam.position = camPos + new Vector3(WorldLayout.LaneX(0) * 0.75f, 0f, 0f);
+                        Save(w.Pixel, W, H, "wagon_mid_body_" + b + "_" + Slugs[b] + "_" + tags[d]);
+                        cam.position = camPos;
+                        cc.enabled = false;
+                        w.Player.player.transform.position = new Vector3(pp.x, groundY, pp.z);
+                        cc.enabled = true;
+                        RemoveNow(solo);
+
+                        // Rampasiz uc (arka uc ile ayni mesh parcasi): tampon ve kavrama. Ileri bakan oyun kamerasi gercek arka ucu hic gormez;
+                        // ayni uc rampasiz bir vagonun onunde kameraya doner.
+                        solo = PlaceWagon(w, b, 2, 6f, 17f, 0);
+                        Save(w.Pixel, W, H, "wagon_rear_" + b + "_" + Slugs[b] + "_" + tags[d]);
+                        RemoveNow(solo);
                         foreach (GameObject g in hiddenP) if (g != null) g.SetActive(true);
                         yield return null;
                     }
@@ -330,12 +360,13 @@ namespace Bendrunner.Tests.Variety
             return dst;
         }
 
-        // Telefon karesinde (PNG satiri y, ustten) sol yarida en uzun "vagon yani" ardisik piksel sayisi: biyom boyasi, kusak, pencere
+        // Telefon karesinde (PNG satiri y, ustten) sol yarida en uzun "vagon yani" ardisik piksel sayisi: biyom boyasi, pencere, tekerlek
         // ve koyu esik/kenar seridi (PixelToon golge bantlari: isik, ShadeMid ve ShadeDark carpanlari; RGB uzakligi <= 28).
         private static int SideRun(Color32[] px, int W, int H, int pngRow, int biome)
         {
             WagonFactory.Livery l = WagonFactory.LiveryFor(biome);
-            Color32[] family = { l.Body, l.Trim, l.Window, Palette.ObstacleDark, Palette.Shadow, Palette.Ink };
+            // Kusak (Trim) haric: Sabah'ta yol kremiyle ayni renk, olcum yola tasip vagon disini da sayiyordu (126 px).
+            Color32[] family = { l.Body, l.Window, Palette.ObstacleDark, Palette.Shadow, Palette.ObstacleLavender, Palette.Ink };
             Vector3[] shades = { Vector3.one, new Vector3(0.86f, 0.83f, 0.92f), new Vector3(0.66f, 0.62f, 0.78f) };
             int ty = H - 1 - pngRow, best = 0, cur = 0;
             for (int x = 0; x < W / 2; x++)
