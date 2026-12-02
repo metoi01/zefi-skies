@@ -56,7 +56,7 @@ namespace Bendrunner.Tests.Workflow
             foreach (string rel in new[] { "README.md", "CREDITS.md", "docs/build.md" })
             {
                 string t = File.ReadAllText(Path.Combine(root, rel));
-                t = Regex.Replace(t, @"(?ms)^## Naming.*?(?=^## |\z)", "");
+                t = Regex.Replace(t, @"(?ms)^## Naming\b.*?(?=^## |\z)", "");
                 t = Regex.Replace(t, @"Assets/Scripts/Pufo|bendrunner[\w\-./]*", "", RegexOptions.IgnoreCase);
                 string lower = t.ToLowerInvariant();
                 StringAssert.DoesNotContain("pufo", lower, rel);
