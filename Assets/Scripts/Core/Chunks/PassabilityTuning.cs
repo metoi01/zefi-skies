@@ -115,6 +115,14 @@ namespace Bendrunner.Core.Chunks
         /// <summary>Ziplama ritmi: satir z = RhythmStartMeters + Z (sn) x (vMax + RhythmSpeedPad); pay kural esiginin ustunde tutar.</summary>
         public const float RhythmSpeedPad = 0.5f;
 
+        /// <summary>Ziplama ritmiyle ilk karsilasma (bolge &lt;= RhythmEarlyMaxZone): ardisik ziplamalar arasina ek pay (sn).</summary>
+        public const float RhythmEarlyExtraSeconds = 0.15f;
+        public const int RhythmEarlyMaxZone = 2;
+
+        /// <summary>Ilk bolgelerde satir araligi carpani: (T_air + JumpChainPad + ek) / (T_air + JumpChainPad).</summary>
+        public static readonly float RhythmEarlyScale =
+            (AirTime(JumpV0) + JumpChainPad + RhythmEarlyExtraSeconds) / (AirTime(JumpV0) + JumpChainPad);
+
         /// <summary>Iki ziplama engeli tek ziplamaya sigar: zEnd2 - zStart1 &lt;= v_lo x T_air - SingleJumpPadMeters.</summary>
         public const float SingleJumpPadMeters = 1f;
 

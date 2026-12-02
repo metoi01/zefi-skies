@@ -34,7 +34,7 @@ namespace Bendrunner.Tests.Chunks
 
         private static List<CoinSpot> Old(ChunkMeta m, int lane, float v, int seed, int zone)
         {
-            return CoinPath.BuildLegacy(m, lane, v, seed);
+            return LegacyCoinTrail.Build(m, lane, v, seed);
         }
 
         private sealed class Sample
@@ -42,6 +42,9 @@ namespace Bendrunner.Tests.Chunks
             public ChunkMeta Prev, Chunk, Next;
             public float Speed;
             public int Zone;
+            public int Entry;
+            public int Seed;
+            public float T; // parca basinin kosu zamani (sn)
             public List<CoinSpot> Coins;
         }
 
@@ -80,7 +83,7 @@ namespace Bendrunner.Tests.Chunks
                     int zone = ZoneRules.ZoneAt(c.Meters);
                     ChunkMeta m = c.Next(v, d);
                     t += m.Length / v;
-                    Sample s = new Sample { Chunk = m, Speed = v, Zone = zone, Prev = prev != null ? prev.Chunk : null };
+                    Sample s = new Sample { Chunk = m, Speed = v, Zone = zone, Entry = lane, Seed = seed, T = t - m.Length / v, Prev = prev != null ? prev.Chunk : null };
                     s.Coins = build(m, lane, v, unchecked(seed * 486187739 + index), zone);
                     if (s.Coins.Count > 0) lane = s.Coins[s.Coins.Count - 1].Lane;
                     if (prev != null) prev.Next = m;
@@ -102,6 +105,23 @@ namespace Bendrunner.Tests.Chunks
         }
 
         private static bool IsFree(ChunkMeta m, CoinSpot c)
+        {
+            return IsFreeAny(m, c) && !IsDropSafeSpot(m, c);
+        }
+
+        // Drop'un yanindaki tek "guvenli yer" coin'i (golge uyarisiyla birlikte; DropZoneOneTests): ayri kategori.
+        // Drop'un z araligi +- 1,5 m icinde, Drop seridinde degil, bekleyen oyuncunun alacagi coin.
+        private static bool IsDropSafeSpot(ChunkMeta m, CoinSpot c)
+        {
+            foreach (ChunkObstacle o in m.Obstacles)
+            {
+                if (o.Kind != ObstacleKind.Drop) continue;
+                if (c.Z >= o.ZStart - 1.5f && c.Z <= o.ZEnd + 1.5f && Math.Abs(c.X - LaneX(o.Lane)) >= 2f) return true;
+            }
+            return false;
+        }
+
+        private static bool IsFreeAny(ChunkMeta m, CoinSpot c)
         {
             if (c.Y > 2.5f) return false;
             int idle = -1;
@@ -190,7 +210,8 @@ namespace Bendrunner.Tests.Chunks
 
         private sealed class Stats
         {
-            public int Chunks, Coins, Free, Dense, Plain, MaxRun, LowChunks, LowArc, HighChunks, HighDuck, ZeroCoin;
+            public int Chunks, Coins, Free, Dense, DropSpot, Plain, MaxRun, LowChunks, LowArc, HighChunks, HighDuck, ZeroCoin;
+            public int Started, StartedInEntry, EdgeViolations;
             public readonly List<string> ZeroIds = new List<string>();
             public double Meters, IdleShareSum;
             public int IdleChunks;
@@ -218,6 +239,8 @@ namespace Bendrunner.Tests.Chunks
                 for (int i = 0; i < coins.Count; i++)
                 {
                     if (IsFree(m, coins[i])) free++;
+                    else if (IsFreeAny(m, coins[i])) s.DropSpot++;
+                    if (coins[i].Z < 0.99f || coins[i].Z > m.Length - 0.99f) s.EdgeViolations++;
                     if (IsDenseFree(m, coins, i)) dense++;
                     if (runs[i] >= 3 && Math.Abs(coins[i].Y - 1f) < 0.01f && !LeadsIntoObstacle(m, coins, runs, i)) plain++;
                     if (runs[i] > s.MaxRun) s.MaxRun = runs[i];
@@ -236,6 +259,8 @@ namespace Bendrunner.Tests.Chunks
                     p[4] += free;
                 }
                 if (!placed) continue;
+                s.Started++;
+                if (Math.Abs(coins[0].Lane + coins[0].Shift - x.Entry) < 0.5f) s.StartedInEntry++;
                 bool hasLow = false, arc = false, hasHigh = false, duck = false;
                 foreach (ChunkObstacle o in m.Obstacles)
                 {
@@ -288,12 +313,12 @@ namespace Bendrunner.Tests.Chunks
             {
                 Stats a = olds[z] = Measure(Get(true).ByZone[z]);
                 Stats b = news[z] = Measure(Get(false).ByZone[z]);
-                sb.AppendFormat("[COINRAPOR] {0} | {1} | {2:0} -> {3:0} | {4} -> {5} | {16} -> {17} | {6} -> {7} | {8} -> {9} | {10} -> {11} | {12} -> {13} | {14:0.0}% -> {15:0.0}%\n",
+                sb.AppendFormat("[COINRAPOR] {0} | {1} | {2:0} -> {3:0} | {4} -> {5} (+Drop guvenli yer {18}) | {16} -> {17} | {6} -> {7} | {8} -> {9} | {10} -> {11} | {12} -> {13} | {14:0.0}% -> {15:0.0}%\n",
                     z, a.Chunks, 1000.0 * a.Coins / a.Meters, 1000.0 * b.Coins / b.Meters, Pct(a.Free, a.Coins), Pct(b.Free, b.Coins),
                     Pct(a.Plain, a.Coins), Pct(b.Plain, b.Coins), a.MaxRun, b.MaxRun, Pct(a.LowArc, a.LowChunks), Pct(b.LowArc, b.LowChunks),
                     Pct(a.HighDuck, a.HighChunks), Pct(b.HighDuck, b.HighChunks),
                     a.IdleChunks == 0 ? 0 : 100.0 * a.IdleShareSum / a.IdleChunks, b.IdleChunks == 0 ? 0 : 100.0 * b.IdleShareSum / b.IdleChunks,
-                    Pct(a.Dense, a.Coins), Pct(b.Dense, b.Coins));
+                    Pct(a.Dense, a.Coins), Pct(b.Dense, b.Coins), Pct(b.DropSpot, b.Coins));
             }
             sb.AppendLine("[COINRAPOR] kalip | parca | coin eski -> yeni | bedava eski -> yeni | dolu bedava eski -> yeni | duz-cizgi eski -> yeni");
             Dictionary<string, int[]> po = new Dictionary<string, int[]>(), pn = new Dictionary<string, int[]>();
@@ -312,6 +337,7 @@ namespace Bendrunner.Tests.Chunks
                 sb.AppendFormat("[COINRAPOR] {0} | {1} | {2} -> {3} | {4} -> {5} | {6} -> {7} | {8} -> {9}\n", k, a[3], a[0], b[0], Pct(a[4], a[0]), Pct(b[4], b[0]),
                     Pct(a[1], a[0]), Pct(b[1], b[0]), Pct(a[2], a[0]), Pct(b[2], b[0]));
             }
+            sb.Append(FollowerReport());
             sb.Append(JumpSpacingReport(true));
             sb.Append(JumpSpacingReport(false));
             TestContext.Out.WriteLine(sb.ToString());
@@ -326,6 +352,45 @@ namespace Bendrunner.Tests.Chunks
                 if (!into.TryGetValue(kv.Key, out p)) into[kv.Key] = p = new int[5];
                 for (int i = 0; i < 5; i++) p[i] += kv.Value[i];
             }
+        }
+
+        // Coin izini izleyen oyuncu (tum coin'leri alir) ilk Fever'a (100 coin; Flow erimesiz, ScoreTuning) ne zaman varir?
+        // Kosu basindan, tohum basina; eski iz ve koreografi. Bot olcumu (FeverBalanceTests) izden degil cozucunun yolundan
+        // gider; bu satir oyuncu izi izlediginde coin akisini gosterir.
+        private static string FollowerReport()
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (bool legacy in new[] { true, false })
+            {
+                List<float> firsts = new List<float>();
+                Dictionary<int, List<Sample>> bySeed = new Dictionary<int, List<Sample>>();
+                for (int z = 1; z <= Zones; z++)
+                    foreach (Sample x in Get(legacy).ByZone[z])
+                    {
+                        List<Sample> l;
+                        if (!bySeed.TryGetValue(x.Seed, out l)) bySeed[x.Seed] = l = new List<Sample>();
+                        l.Add(x);
+                    }
+                foreach (KeyValuePair<int, List<Sample>> kv in bySeed)
+                {
+                    if (kv.Value[0].T > 1f) continue; // kosu basi olcumde yok
+                    int n = 0;
+                    float first = float.NaN;
+                    foreach (Sample x in kv.Value)
+                    {
+                        foreach (CoinSpot c in x.Coins)
+                            if (++n == 100) { first = x.T + c.Z / x.Speed; break; }
+                        if (!float.IsNaN(first)) break;
+                    }
+                    if (!float.IsNaN(first)) firsts.Add(first);
+                }
+                firsts.Sort();
+                float sum = 0f;
+                foreach (float f in firsts) sum += f;
+                sb.AppendFormat("[COINRAPOR] izi izleyen oyuncu ({0}): 100. coin (ilk Fever) ortalama {1:0.0} sn, medyan {2:0.0} sn ({3} kosu)\n",
+                    legacy ? "eski" : "yeni", firsts.Count > 0 ? sum / firsts.Count : float.NaN, firsts.Count > 0 ? firsts[firsts.Count / 2] : float.NaN, firsts.Count);
+            }
+            return sb.ToString();
         }
 
         // Ayni seritte ardisik iki ziplama eylemi (onceki parca dahil) arasi / ziplama menzili v (T_air + pad).
@@ -376,7 +441,7 @@ namespace Bendrunner.Tests.Chunks
         private static string AssertFree(World w, bool assert)
         {
             Dictionary<string, int[]> all = new Dictionary<string, int[]>();
-            int coins = 0, free = 0, dense = 0;
+            int coins = 0, free = 0, dense = 0, spots = 0;
             for (int z = 1; z <= Zones; z++)
             {
                 Stats s = Measure(w.ByZone[z]);
@@ -384,6 +449,7 @@ namespace Bendrunner.Tests.Chunks
                 coins += s.Coins;
                 free += s.Free;
                 dense += s.Dense;
+                spots += s.DropSpot;
             }
             List<string> bad = new List<string>();
             foreach (KeyValuePair<string, int[]> kv in all)
@@ -391,7 +457,8 @@ namespace Bendrunner.Tests.Chunks
                 if (kv.Value[0] < 30) continue;
                 if (kv.Value[1] > 0.15 * kv.Value[0]) bad.Add(kv.Key + " " + Pct(kv.Value[1], kv.Value[0]));
             }
-            string msg = "bedava coin: toplam " + Pct(free, coins) + ", dolu " + Pct(dense, coins) + "; dolu payi esigi asan kalip: " + string.Join(", ", bad.ToArray());
+            string msg = "bedava coin: toplam " + Pct(free, coins) + ", dolu " + Pct(dense, coins) + ", Drop guvenli yer (ayri) " + Pct(spots, coins)
+                         + "; dolu payi esigi asan kalip: " + string.Join(", ", bad.ToArray());
             TestContext.Out.WriteLine("[COIN] " + msg);
             if (assert)
             {
@@ -401,7 +468,8 @@ namespace Bendrunner.Tests.Chunks
             return bad.Count > 0 || free > 0.15 * coins ? msg : null;
         }
 
-        // (b) Low'lu parcalarin >= %80'inde Low ustunde yay coin'i; High'li parcalarin >= %80'inde High altinda egilme coin'i.
+        // (b) Low'lu parcalarin >= %80'inde Low ustunde yay coin'i; High'li parcalarin >= %80'inde High altinda egilme coin'i
+        // (toplam); her bolgede (>= 20 parca) >= %75.
         [Test]
         public void RiskCoins_ArcOverLow_DuckUnderHigh_AtLeast80Percent()
         {
@@ -412,6 +480,8 @@ namespace Bendrunner.Tests.Chunks
         private static string RiskCheck(World w)
         {
             int low = 0, arc = 0, high = 0, duck = 0;
+            string perZone = "";
+            bool zoneFail = false;
             for (int z = 1; z <= Zones; z++)
             {
                 Stats s = Measure(w.ByZone[z]);
@@ -419,11 +489,13 @@ namespace Bendrunner.Tests.Chunks
                 arc += s.LowArc;
                 high += s.HighChunks;
                 duck += s.HighDuck;
+                perZone += " | bolge " + z + ": yay " + Pct(s.LowArc, s.LowChunks) + ", egilme " + Pct(s.HighDuck, s.HighChunks);
+                if ((s.LowChunks >= 20 && s.LowArc < 0.75 * s.LowChunks) || (s.HighChunks >= 20 && s.HighDuck < 0.75 * s.HighChunks)) zoneFail = true;
             }
-            string msg = "Low yay " + Pct(arc, low) + " (" + low + " parca), High egilme " + Pct(duck, high) + " (" + high + " parca)";
+            string msg = "Low yay " + Pct(arc, low) + " (" + low + " parca), High egilme " + Pct(duck, high) + " (" + high + " parca)" + perZone;
             TestContext.Out.WriteLine("[COIN] " + msg);
             if (low < 100 || high < 50) return "orneklem az: " + msg;
-            if (arc < 0.8 * low || duck < 0.8 * high) return msg;
+            if (arc < 0.8 * low || duck < 0.8 * high || zoneFail) return msg;
             return null;
         }
 
@@ -508,14 +580,16 @@ namespace Bendrunner.Tests.Chunks
                         if (hop)
                         {
                             float sec = (low2 - low) / v;
-                            Assert.That(sec, Is.InRange(1.42f, 2.0f), m.PatternId + " @" + v);
+                            // Bolge 2: ilk karsilasma, satir arasi +0,15 sn pay (ust sinir 2,2).
+                            if (zone == 2) Assert.That(sec, Is.InRange(1.42f + 0.15f, 2.2f), m.PatternId + " @" + v + " bolge 2");
+                            else Assert.That(sec, Is.InRange(1.42f, 2.0f), m.PatternId + " @" + v);
                             hops++;
                             if (hops == 1) sb.AppendFormat(" | v {0}: cift ziplama {1:0.00} sn", v, sec);
                         }
                         else
                         {
                             float sec = (high - low) / v;
-                            Assert.That(sec, Is.InRange(0.5f * 1.223f + 0.8f - 0.01f, 2.0f), m.PatternId + " @" + v);
+                            Assert.That(sec, Is.InRange(0.5f * 1.223f + 0.8f - 0.01f, 2.2f), m.PatternId + " @" + v);
                             ducks++;
                             if (ducks == 1) sb.AppendFormat(", ziplama-egilme {0:0.00} sn", sec);
                         }
@@ -557,7 +631,7 @@ namespace Bendrunner.Tests.Chunks
             UnityEngine.Debug.Log(sb.ToString());
         }
 
-        // (h) Mutasyon: eski duz/bedava coin izi (BuildLegacy) a, b ve c olcutlerinin her birinde kalir.
+        // (h) Mutasyon: eski duz/bedava coin izi (LegacyCoinTrail) a, b ve c olcutlerinin her birinde kalir.
         [Test]
         public void Mutation_LegacyTrail_FailsChoreographyChecks()
         {
@@ -565,6 +639,26 @@ namespace Bendrunner.Tests.Chunks
             Assert.IsNotNull(AssertFree(old, false), "eski iz bedava coin olcutunu gecmemeli");
             Assert.IsNotNull(RiskCheck(old), "eski iz yay/egilme olcutunu gecmemeli");
             Assert.IsNotNull(LineCheck(old), "eski iz duz cizgi olcutunu gecmemeli");
+        }
+
+        // Parca siniri: coin'li parcalarin >= %90'inda ilk coin giris seridinde (onceki parcanin son coin seridi; sinirda serit
+        // atlamasi yok); hicbir coin parca kenarina 1 m'den yakin degil (SwingBar yayinin kaymasi dahil; komsu parcayla cakismaz).
+        [Test]
+        public void ChunkBoundary_StartsInEntryLane_NoCoinWithin1mOfEdge()
+        {
+            World w = Get(false);
+            int started = 0, inEntry = 0, edge = 0;
+            for (int z = 1; z <= Zones; z++)
+            {
+                Stats st = Measure(w.ByZone[z]);
+                started += st.Started;
+                inEntry += st.StartedInEntry;
+                edge += st.EdgeViolations;
+            }
+            string msg = "giris seridinden baslayan " + Pct(inEntry, started) + " (" + started + " parca), kenara yakin coin " + edge;
+            TestContext.Out.WriteLine("[COIN] " + msg);
+            Assert.AreEqual(0, edge, msg);
+            Assert.GreaterOrEqual(inEntry, 0.9 * started, msg);
         }
 
         // Her tier 0/1 engelli parcada coin var (kalip coin'siz kalmaz); determinizm.

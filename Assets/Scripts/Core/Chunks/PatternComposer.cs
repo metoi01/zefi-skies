@@ -62,6 +62,7 @@ namespace Bendrunner.Core.Chunks
         private int _autoZone = -1;
         private int _autoChunkInZone;
         private int _budgetZone = -1;
+        private int _zone = 1;
         private float _setPieceMetersInZone;
 
         /// <summary>Hicbir aday uygun degilse donen, her zaman gecilebilir yedek parca (19 m).</summary>
@@ -146,6 +147,7 @@ namespace Bendrunner.Core.Chunks
             if (!(speed > 0f)) throw new ArgumentOutOfRangeException("speed", "Hiz > 0 olmali.");
             if (zone < 1) throw new ArgumentOutOfRangeException("zone");
             float difficulty = ClampDifficulty(difficulty01);
+            _zone = zone;
             _speedCount = FillProofSpeeds(speed, _speeds);
             int biome = ZoneRules.BiomeOfZone(zone);
             if (zone != _budgetZone)
@@ -374,10 +376,11 @@ namespace Bendrunner.Core.Chunks
             _obsBuffer.Clear();
             for (int i = 0; i < p.Items.Count; i++)
             {
-                // Ziplama ritmi: Z saniye; satir RhythmStartMeters + Z (vMax + pay) metrede.
+                // Ziplama ritmi: Z saniye; satir RhythmStartMeters + Z (vMax + pay) metrede (ilk bolgede RhythmEarlyScale ile genis).
                 PhraseItem it = p.Items[i];
+                float beat = _zone <= PassabilityTuning.RhythmEarlyMaxZone ? PassabilityTuning.RhythmEarlyScale : 1f;
                 float offset = p.JumpRhythm
-                    ? PassabilityTuning.RhythmStartMeters + it.Z * (vMax + PassabilityTuning.RhythmSpeedPad) - it.Z
+                    ? PassabilityTuning.RhythmStartMeters + it.Z * beat * (vMax + PassabilityTuning.RhythmSpeedPad) - it.Z
                     : 0f;
                 _obsBuffer.Add(ToObstacle(it, offset, vMax));
                 end = Math.Max(end, it.ZEnd + offset + PassabilityTuning.PhraseWindowStart);

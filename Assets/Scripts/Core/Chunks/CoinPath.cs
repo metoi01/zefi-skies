@@ -28,8 +28,11 @@ namespace Bendrunner.Core.Chunks
     ///  EscapeKinkFraction). Parcanin ilk ogesinde yol giris seridinden degil ogenin seridinden baslayabilir (Teleport).
     ///  Ziplama zinciri: iki yay merkezi arasi &lt; v (T_air + JumpChainPad) ise ikincisi atlanir. Yetismeyen oge atlanir.
     /// RITIM. Engel bandi (her satir +- BandMeters) ve firlatma/inis pencereleri disindaki bos yolda GroupMinCoins-
-    ///  GroupMaxCoins'lik gruplar: duz, kesikli (2 + bosluk + 2) ya da (son bolumde/koridorda) capraz serit gecisi;
-    ///  gruplar arasi BreathCells hucre "nefes". Duz seviye cizgi en cok MaxLevelRun coin.
+    ///  GroupMaxCoins'lik gruplar: duz, kesikli (2 + bosluk + 2) ya da (son bolumde) capraz serit gecisi; boost
+    ///  koridorunda yonu donen capraz gecislerle akan dalga. Gruplar arasi BreathCells (bolge 1'de BreathCellsZoneOne)
+    ///  hucre "nefes". Duz seviye cizgi en cok MaxLevelRun coin.
+    /// YOL BASI. Yol giris seridinden baslar; ilk oge baska seritteyse parca basinda serit yayiyla baglanir.
+    /// ORGU. Kacis seridi bir sonraki satirda kapaniyorsa o kacis tercih edilir (WeaveBonus): slalomda iz orulur.
     /// ZORLUK. Bolge 1'de parca basina tek oge (tek engel + yonlendirici coin); bolge 2+ (ya da bilinmiyorsa, zone 0)
     ///  her satira oge: ardisik engel + yay, vagon guvertesi, kacis akislari.
     /// Vagon ogreticisi (CoinRecipe.Deck): yalniz guverte seridinde rampanin DeckCoinLeadMeters onunden guverte sonuna dek.
@@ -78,7 +81,7 @@ namespace Bendrunner.Core.Chunks
         public const float DuckLeadMeters = 6f;
 
         /// <summary>Kacis egrisi bu serit kesrinde biter: sonrasi kacis seridinde engelin yaninda (bedava) olurdu.</summary>
-        public const float EscapeCurveEnd = 0.75f;
+        public const float EscapeCurveEnd = 0.70f;
 
         /// <summary>Kacis kivrilmasi izgaraya hizalanir: bir hucre tam bu serit kesrine duser (egri her hizda gorunur).
         /// Kivrilma bu yuzden en gec andan en cok bir hucre (SpacingMeters) erken baslar.</summary>
@@ -95,8 +98,13 @@ namespace Bendrunner.Core.Chunks
         public const int GroupMinCoins = 3;
         public const int GroupMaxCoins = 5;
 
-        /// <summary>Ritim gruplari (ve oge ile grup) arasi bos hucre ("nefes").</summary>
+        /// <summary>Ritim gruplari (ve oge ile grup) arasi bos hucre ("nefes"); bolge 1'de BreathCellsZoneOne (daha
+        /// sik coin: ilk 600 m oyuncuyu baglar), boost koridorunda 1.</summary>
         public const int BreathCells = 2;
+        public const int BreathCellsZoneOne = 1;
+
+        /// <summary>Kacis seridi bir sonraki satirda kapanan seritse (slalom orgusu) puan eki.</summary>
+        public const float WeaveBonus = 1.5f;
 
         /// <summary>Ayni seritte ayni yukseklikte ardisik coin (duz cizgi) en cok bu kadar.</summary>
         public const int MaxLevelRun = 7;
@@ -132,6 +140,7 @@ namespace Bendrunner.Core.Chunks
         private static readonly float[] CellY = new float[MaxCells];
         private static readonly float[] CellDz = new float[MaxCells]; // izgaradan kayma (yalniz SwingBar yayi, |dz| <= 1)
         private static readonly bool[] CellNoRhythm = new bool[MaxCells];
+        private static readonly bool[] CellCorridor = new bool[MaxCells]; // boost koridoru: akan dalga
         private static readonly float[] RowStart = new float[MaxRows];
         private static readonly float[] RowEnd = new float[MaxRows];
         private static readonly int[] RowFirst = new int[MaxRows];
@@ -142,6 +151,9 @@ namespace Bendrunner.Core.Chunks
         private static float _lastLand;
         private static float _lastArc;
         private static int _nextRhythmCell;
+        private static int _breath;
+        private static int _lastDiagDir;
+        private static bool _started; // en az bir coin kondu (yol basladi)
         private static uint _rng;
 
         private struct Plan
@@ -155,7 +167,8 @@ namespace Bendrunner.Core.Chunks
             public float ExitReady;
             public float Pivot;      // kacis: kivrilma baslangici; ziplama: yay merkezi
             public float Score;
-            public bool Teleport;    // parcanin ilk ogesi: yol giris seridi yerine ogenin seridinden baslar
+            public bool Teleport;    // parcanin ilk ogesi: yol parca basinda giris seridinden ogenin seridine baglanir
+            public float Bonus;      // kacis: orgu eki
         }
 
         /// <summary>Bu parcaya coin konur mu? Tier 0/1 her zaman, tier 2 tohuma gore %50 (determinist).</summary>
@@ -195,6 +208,7 @@ namespace Bendrunner.Core.Chunks
             if (chunk.Coins == CoinRecipe.None || !ShouldPlace(chunk.Tier, seed)) return;
 
             Begin(chunk, speed, seed, entryLane);
+            _breath = zone == 1 ? BreathCellsZoneOne : BreathCells;
             if (chunk.Coins == CoinRecipe.Deck && chunk.Decks.Count > 0)
             {
                 DeckTutorial();
@@ -207,7 +221,7 @@ namespace Bendrunner.Core.Chunks
                 for (int r = 0; r < _rows; r++)
                 {
                     Plan plan;
-                    bool first = elements == 0; // henuz coin yok: yol ilk ogenin seridinden baslayabilir
+                    bool first = !_started; // henuz coin yok: yol parca basinda ogenin seridine baglanabilir
                     if (elements < maxElements && Choose(r, first, out plan))
                     {
                         Commit(plan);
@@ -261,6 +275,7 @@ namespace Bendrunner.Core.Chunks
                 CellY[k] = 0f;
                 CellDz[k] = 0f;
                 CellNoRhythm[k] = false;
+                CellCorridor[k] = false;
             }
             _rows = 0;
             _cursor = entryLane;
@@ -268,6 +283,8 @@ namespace Bendrunner.Core.Chunks
             _lastLand = float.MinValue;
             _lastArc = float.MinValue;
             _nextRhythmCell = 0;
+            _lastDiagDir = 1;
+            _started = false;
             uint s = unchecked((uint)seed * 2654435761u ^ 0x9E3779B9u);
             _rng = s == 0 ? 1u : s;
         }
@@ -458,7 +475,10 @@ namespace Bendrunner.Core.Chunks
             float shift = lanePos - lane;
             if (Math.Abs(shift) < 1e-3f) shift = 0f;
             float z = CellZ(k) + dz;
+            // Kaymali coin parca kenarina 1 m'den yaklasmaz (komsu parcanin z = 1 coin'iyle cakismaz).
+            if (dz != 0f && (z < SpacingMeters * 0.5f - 1e-3f || z > _chunk.Length - SpacingMeters * 0.5f + 1e-3f)) return false;
             if (!Clear((lane - 1 + shift) * PassabilityTuning.LaneSpacing, z, y)) return false;
+            _started = true;
             CellLane[k] = (sbyte)lane;
             CellShift[k] = shift;
             CellY[k] = y;
@@ -523,16 +543,16 @@ namespace Bendrunner.Core.Chunks
             return found;
         }
 
-        // Puan: tur onceligi - imlecten uzaklik + kucuk tohum payi. Parcanin ilk ogesinde yetisilmeyen oge de aday
-        // (Teleport, ceza 1,5): oyuncu onceki parcanin sonunda serit secer; boylece giris seridi yay/egilmeyi engellemez.
+        // Puan: tur onceligi - imlecten uzaklik + orgu eki + kucuk tohum payi. Parcanin ilk ogesinde yetisilmeyen oge de aday
+        // (Teleport, ceza 1,5): yol parca basinda giris seridinden ogenin seridine bir egriyle baglanir (Commit).
         private static void Consider(ref Plan best, ref bool found, Plan p, float baseScore, bool allowTeleport)
         {
-            p.Score = baseScore - Math.Abs(p.Start - _cursor) + 0.5f * Random01();
+            p.Score = baseScore - Math.Abs(p.Start - _cursor) + p.Bonus + 0.5f * Random01();
             if (!Approachable(p))
             {
                 if (!allowTeleport) return;
                 p.Teleport = true;
-                p.Score = baseScore - 1.5f + 0.5f * Random01();
+                p.Score = baseScore - 1.5f + p.Bonus + 0.5f * Random01();
             }
             if (!found || p.Score > best.Score)
             {
@@ -549,7 +569,8 @@ namespace Bendrunner.Core.Chunks
             float half = 0.5f * _v * PassabilityTuning.JumpAirTime;
             float takeoff = c - half;
             int lane = o.Lane;
-            if (Hard(lane, takeoff - 1f, c + half + 1f, -1)) return false;
+            // Kalkis ve engel ustu bos olmali; inis tarafindaki kutuya giren coin Clear ile duser (oyuncu havada kacar).
+            if (Hard(lane, takeoff - 1f, c + SpacingMeters, -1)) return false;
             if (ActionIn(lane, takeoff, c + half, false, -1)) return false;
             if (takeoff < _lastLand + _v * LandReactSeconds) return false;
             if (c - _lastArc < _v * (PassabilityTuning.JumpAirTime + PassabilityTuning.JumpChainPad)) return false;
@@ -608,6 +629,17 @@ namespace Bendrunner.Core.Chunks
             p.ElemStart = lead;
             p.Deadline = zs - _v * (PassabilityTuning.DefaultSwitchSeconds + PassabilityTuning.ReactSeconds);
             p.ExitReady = zs + _v * (PassabilityTuning.DefaultSwitchSeconds + LandReactSeconds); // ardisik kacis (slalom)
+            // Orgu: kacis seridi bir sonraki satirda kapaniyorsa (slalom) iz o seride doner, oradan yine kacar.
+            IReadOnlyList<ChunkObstacle> obs = _chunk.Obstacles;
+            for (int j = 0; j < obs.Count; j++)
+            {
+                ChunkObstacle n = obs[j];
+                if (j != i && IsHard(n) && InLane(n, e) && n.ZStart > o.ZEnd && n.ZStart - o.ZEnd < _v * 1.2f + LeadCoins * SpacingMeters)
+                {
+                    p.Bonus = WeaveBonus;
+                    break;
+                }
+            }
             return true;
         }
 
@@ -694,7 +726,11 @@ namespace Bendrunner.Core.Chunks
 
         private static void Commit(Plan p)
         {
-            if (p.Teleport) _cursor = p.Start;
+            if (p.Teleport)
+            {
+                Connect(p.Start);
+                _cursor = p.Start;
+            }
             int d = Math.Abs(p.Start - _cursor);
             float approachStart = p.ElemStart;
             if (d > 0)
@@ -703,7 +739,7 @@ namespace Bendrunner.Core.Chunks
                 approachStart = p.Deadline - (d - 1) * step - SpacingMeters;
             }
             // Ogeden (ya da yaklasmadan) once nefes payi birakarak ritim.
-            int lastRhythm = CellAtOrBefore(approachStart) - BreathCells;
+            int lastRhythm = CellAtOrBefore(approachStart) - _breath;
             Rhythm(_nextRhythmCell, lastRhythm, false);
 
             if (d > 0)
@@ -736,6 +772,13 @@ namespace Bendrunner.Core.Chunks
                 _lastArc = p.Pivot;
                 _lastLand = p.Pivot + 0.5f * _v * PassabilityTuning.JumpAirTime;
             }
+            if (p.Type == TBoost)
+            {
+                AirWindow w;
+                if (PassabilityRules.TryGetClearWindow(o, _v, out w))
+                    for (int k = Math.Max(0, CellAtOrAfter(w.ZStart)); k <= CellAtOrBefore(w.ZEnd) && k < _cells; k++)
+                        CellCorridor[k] = true;
+            }
             if (p.Type == TLaunch || p.Type == TDeck)
             {
                 // Havadaki yol: firlatma/inis penceresinde yer coin'i yok.
@@ -745,7 +788,24 @@ namespace Bendrunner.Core.Chunks
             }
             _cursor = p.Exit;
             _ready = p.ExitReady;
-            _nextRhythmCell = Math.Max(_nextRhythmCell, last + 1 + BreathCells);
+            _nextRhythmCell = Math.Max(_nextRhythmCell, last + 1 + _breath);
+        }
+
+        // Parca basi baglantisi: giris seridinde ilk hucreye coin, oradan hedef seride serit yayi (gerekirse iki adim).
+        // Ogenin ilk coin'leriyle cakisan hucre baglantiya kalir (yol kopmaz, sinirda serit atlamasi olmaz).
+        private static void Connect(int target)
+        {
+            int from = _cursor;
+            if (from == target) return;
+            int dir = target > from ? 1 : -1;
+            float z = CellZ(0) + 0.25f * SpacingMeters;
+            Put(0, from, ChunkDecor.CoinY);
+            while (from != target)
+            {
+                Curve(from, from + dir, z, z + _v * PassabilityTuning.DefaultSwitchSeconds, SettledFraction);
+                from += dir;
+                z += _v * (PassabilityTuning.DefaultSwitchSeconds + LandReactSeconds);
+            }
         }
 
         // Serit degisimi egrisi: zSwitch'ten itibaren (zSwitch, zEnd] hucrelerinde yay boyunca; yerlesince biter.
@@ -862,7 +922,7 @@ namespace Bendrunner.Core.Chunks
         private static void Survive(int row, bool constrain)
         {
             float z0 = RowStart[row] - 1f, z1 = RowEnd[row] + 1f;
-            if (!Hard(_cursor, z0, z1, -1)) return;
+            if (!constrain || !Hard(_cursor, z0, z1, -1)) return; // yol baslamadan imlec giris seridinde kalir
             int best = -1;
             for (int d = 1; d < PassabilityTuning.LaneCount && best < 0; d++)
             {
@@ -895,13 +955,16 @@ namespace Bendrunner.Core.Chunks
                     continue;
                 }
                 // Bicim: duz 3'lu %25, kesikli (2 + bosluk + 2) %37,5, capraz gecis %37,5 (yalniz son bolumde; olmazsa kesikli).
+                // Boost koridorunda akan dalga: yalniz capraz gecis, yon her grupta doner, nefes 1 hucre.
+                bool corridor = CellCorridor[k];
                 uint roll = (NextRandom() >> 8) % 8u;
-                uint shape = roll < 2u ? 0u : (roll < 5u ? 1u : 2u);
+                uint shape = corridor ? 2u : (roll < 2u ? 0u : (roll < 5u ? 1u : 2u));
                 int n = shape == 0u ? GroupMinCoins : GroupMaxCoins - (int)((NextRandom() >> 8) % 2u); // duz kisa (3), digerleri 4-5
                 if (n > run) n = run;
-                if (shape == 2u && diagonal && n >= 4 && TryDiagonal(k, n, to))
+                int breath = corridor ? 1 : _breath;
+                if (shape == 2u && (diagonal || corridor) && n >= 4 && TryDiagonal(k, n, to, corridor))
                 {
-                    k += n + BreathCells;
+                    k += n + breath;
                     continue;
                 }
                 if (shape != 0u && n >= 4)
@@ -913,7 +976,7 @@ namespace Bendrunner.Core.Chunks
                 {
                     for (int i = 0; i < n; i++) Put(k + i, _cursor, ChunkDecor.CoinY);
                 }
-                k += n + BreathCells;
+                k += n + breath;
             }
             if (k > _nextRhythmCell) _nextRhythmCell = k;
         }
@@ -927,9 +990,9 @@ namespace Bendrunner.Core.Chunks
         }
 
         // Capraz gecis: 2 coin imlec seridinde, yay boyunca komsu seride, kalan coin'ler orada; imlec yeni seride gecer.
-        private static bool TryDiagonal(int k, int n, int to)
+        private static bool TryDiagonal(int k, int n, int to, bool wave)
         {
-            int dir = (NextRandom() & 1) == 0 ? -1 : 1;
+            int dir = wave ? -_lastDiagDir : ((NextRandom() & 1) == 0 ? -1 : 1);
             int target = _cursor + dir;
             if (target < 0 || target >= PassabilityTuning.LaneCount) target = _cursor - dir;
             float zSwitch = CellZ(k + 1) + 0.25f * SpacingMeters;
@@ -942,8 +1005,9 @@ namespace Bendrunner.Core.Chunks
             Put(k + 1, _cursor, ChunkDecor.CoinY);
             int last = Curve(_cursor, target, zSwitch, zSwitch + _v * PassabilityTuning.DefaultSwitchSeconds, SettledFraction);
             for (int i = Math.Max(2, last + 1 - k); i < n; i++) Put(k + i, target, ChunkDecor.CoinY);
+            _lastDiagDir = target - _cursor;
             _cursor = target;
-            _ready = zSwitch + _v * (PassabilityTuning.DefaultSwitchSeconds + PassabilityTuning.ReactSeconds);
+            _ready = zSwitch + _v * (PassabilityTuning.DefaultSwitchSeconds + LandReactSeconds);
             return true;
         }
 
@@ -979,125 +1043,6 @@ namespace Bendrunner.Core.Chunks
                 }
             }
             return f;
-        }
-
-        // ================================================================ eski davranis (olcum ve karsilastirma)
-
-        /// <summary>
-        /// ESKI coin izi (yalniz olcum, karsilastirma diyagrami ve mutasyon testleri icin; oyunda kullanilmaz): izgara
-        /// cozucusunun gecilebilir yolu boyunca her SpacingMeters'ta coin (seritte kalinan yerde; ziplamada kavis, egilmede
-        /// DuckY). Engelin yanindaki bos seritte tam dolu duz cizgi uretir.
-        /// </summary>
-        public static List<CoinSpot> BuildLegacy(ChunkMeta chunk, int entryLane, float speed, int seed)
-        {
-            if (chunk == null) throw new ArgumentNullException("chunk");
-            List<CoinSpot> coins = new List<CoinSpot>();
-            if (chunk.Coins == CoinRecipe.None || !ShouldPlace(chunk.Tier, seed)) return coins;
-
-            bool deckRecipe = chunk.Coins == CoinRecipe.Deck && chunk.Decks.Count > 0;
-            if (deckRecipe) entryLane = chunk.Decks[0].Lane;
-            List<PassabilityRules.PathStep> path = new List<PassabilityRules.PathStep>();
-            bool found = false;
-            for (int k = 0; k < PassabilityTuning.LaneCount && !found; k++)
-            {
-                int lane = (entryLane + k) % PassabilityTuning.LaneCount;
-                path.Clear();
-                found = PassabilityRules.TryFindPath(chunk, lane, speed, path);
-            }
-            if (!found) return coins;
-
-            for (float z = SpacingMeters * 0.5f; z < chunk.Length; z += SpacingMeters)
-            {
-                int lane, layer;
-                if (!LegacyLaneAt(path, z, out lane, out layer)) continue;
-                if (deckRecipe && !LegacyNearDeck(chunk, lane, z)) continue;
-                float y;
-                if (LegacyCoinHeight(chunk, lane, layer, z, speed, out y))
-                    coins.Add(new CoinSpot(lane, z, y));
-            }
-            return coins;
-        }
-
-        private static bool LegacyLaneAt(List<PassabilityRules.PathStep> path, float z, out int lane, out int layer)
-        {
-            for (int i = 0; i < path.Count; i++)
-            {
-                PassabilityRules.PathStep s = path[i];
-                if (z < s.ZStart || z > s.ZEnd || s.ZEnd <= s.ZStart) continue;
-                lane = s.Lane;
-                layer = s.Layer;
-                return s.Lane == s.ToLane && s.Layer == s.ToLayer;
-            }
-            lane = 0;
-            layer = 0;
-            return false;
-        }
-
-        private static bool LegacyNearDeck(ChunkMeta chunk, int lane, float z)
-        {
-            IReadOnlyList<Deck> decks = chunk.Decks;
-            for (int i = 0; i < decks.Count; i++)
-            {
-                if (decks[i].Lane == lane && z >= decks[i].ZStart - DeckCoinLeadMeters && z <= decks[i].ZEnd)
-                    return true;
-            }
-            return false;
-        }
-
-        private static bool LegacyCoinHeight(ChunkMeta chunk, int lane, int layer, float z, float speed, out float y)
-        {
-            y = ChunkDecor.CoinY;
-            IReadOnlyList<ChunkObstacle> obs = chunk.Obstacles;
-            float g = PassabilityTuning.Gravity;
-            float bestArc = float.MaxValue;
-            bool duck = false;
-
-            for (int i = 0; i < obs.Count; i++)
-            {
-                ChunkObstacle o = obs[i];
-                bool here = o.Lane == lane || o.ToLane == lane || o.Kind == ObstacleKind.Ramp;
-                if (!here) continue;
-                if (PassabilityRules.IsJumpAction(o))
-                {
-                    float center = 0.5f * (o.ZStart + o.ZEnd);
-                    float half = 0.5f * speed * PassabilityTuning.JumpAirTime;
-                    float d = Math.Abs(z - center);
-                    if (d <= half && d < bestArc)
-                    {
-                        bestArc = d;
-                        y = JumpArcY(z, center, speed);
-                    }
-                }
-                else if (o.Kind == ObstacleKind.SpringPad || o.Kind == ObstacleKind.Ramp)
-                {
-                    float v0 = o.Kind == ObstacleKind.SpringPad ? PassabilityTuning.SpringV0 : PassabilityTuning.RampV0;
-                    float t = (z - o.ZEnd) / speed;
-                    if (t >= 0f && t <= PassabilityTuning.AirTime(v0) && t * speed < bestArc)
-                    {
-                        bestArc = t * speed;
-                        y = ChunkDecor.CoinY + v0 * t - 0.5f * g * t * t;
-                    }
-                }
-                if (PassabilityRules.IsDuckAction(o) && z + CoinRadius > o.ZStart && z - CoinRadius < o.ZEnd) duck = true;
-            }
-            if (duck) y = DuckY;
-            y += GroundField.HeightAt(chunk.Decks, GroundField.LaneX(lane), z);
-
-            for (int i = 0; i < obs.Count; i++)
-            {
-                ChunkObstacle o = obs[i];
-                if (!(o.Lane == lane || o.ToLane == lane) || z + CoinRadius <= o.ZStart || z - CoinRadius >= o.ZEnd) continue;
-                if (o.Kind == ObstacleKind.Wagon)
-                {
-                    if (layer == 0) return false;
-                    continue;
-                }
-                if (o.Kind == ObstacleKind.Block || o.Kind == ObstacleKind.Drop || o.Kind == ObstacleKind.MovingBlock) return false;
-                bool lowish = o.Kind == ObstacleKind.Low || (o.Kind == ObstacleKind.SwingBar && o.FinalKind == ObstacleKind.Low);
-                if (lowish && y - CoinRadius < LowTop) return false;
-                if (PassabilityRules.IsDuckAction(o) && y + CoinRadius > HighBottom) return false;
-            }
-            return true;
         }
     }
 }

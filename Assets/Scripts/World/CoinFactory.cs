@@ -10,6 +10,9 @@ namespace Bendrunner.World
         public const float Radius = 0.45f;
         public const float SpinDegreesPerSecond = 180f;
 
+        /// <summary>Donus fazi yol boyunca kayar: 24 derece/m = 15 m'lik dalga (komsu coin'ler 2 m arayla 48 derece farkli).</summary>
+        public const float SpinPhaseDegreesPerMeter = 24f;
+
         private static Mesh _mesh;
 
         public static GameObject Create()
@@ -21,7 +24,9 @@ namespace Bendrunner.World
             SphereCollider col = go.AddComponent<SphereCollider>();
             col.isTrigger = true;
             col.radius = 0.5f;
-            go.AddComponent<Spin>().DegreesPerSecond = SpinDegreesPerSecond;
+            Spin spin = go.AddComponent<Spin>();
+            spin.DegreesPerSecond = SpinDegreesPerSecond;
+            spin.PhaseDegreesPerMeter = SpinPhaseDegreesPerMeter;
             go.AddComponent<CoinPickup>();
             return go;
         }
