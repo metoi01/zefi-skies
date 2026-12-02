@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Bendrunner.Audio;
-using Bendrunner.Render;
+using Bendrunner.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -45,6 +45,7 @@ namespace Bendrunner.Tests.Assembly
         public IEnumerator Menu_RendersToScreen_HasListener_PlaysMusic()
         {
             yield return LoadScene("Menu");
+            UseMemorySave(UiRoot.Instance);
             yield return CheckSceneOutput("Menu");
         }
 
@@ -52,6 +53,7 @@ namespace Bendrunner.Tests.Assembly
         public IEnumerator Level_RendersToScreen_HasListener_PlaysMusic()
         {
             yield return LoadScene("Level");
+            UseMemorySave(UiRoot.Instance);   // kosu sonucu gercek PlayerPrefs en iyi skoruna yazilmasin
             yield return CheckSceneOutput("Level");
         }
 
