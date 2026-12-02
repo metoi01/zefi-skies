@@ -1,5 +1,5 @@
 using System;
-using System.Diagnostics;
+using Bendrunner.Tests.Common;
 using Bendrunner.Theme;
 using Bendrunner.World;
 using NUnit.Framework;
@@ -16,6 +16,14 @@ namespace Bendrunner.Tests.World
     public class RoadThemeCostTests
     {
         private const int Calls = 2500;
+
+        // Time budget per SetThemeAll call (ms). Measured on the Mono editor (84 meshes): median 0.63-0.65 ms on an idle
+        // machine, 1.23-1.33 ms on a machine that was busy the whole time (every repetition ~2x slower, so a median alone
+        // cannot hide it). The bound is 3x the idle baseline, 12% of a 16.6 ms frame: it leaves ~1.5x headroom over a
+        // sustained 2x load and still fails on a real 3x slowdown. The reading is the median of 41 short repetitions (3 calls,
+        // ~2 ms each) after a warm-up: a descheduled thread loses a whole scheduler slice, which spoils only the few
+        // repetitions it lands in, while long repetitions would nearly all be hit.
+        private const double BudgetMs = 2.0;
         private static byte[] _sink;
 
         [TearDown]
@@ -51,7 +59,7 @@ namespace Bendrunner.Tests.World
         }
 
         [Test]
-        public void SetThemeAll_FullCache_IsUnderOneMillisecond_AndAllocationFree()
+        public void SetThemeAll_FullCache_StaysWithinBudget_AndAllocationFree()
         {
             foreach (float len in new[] { 19f, 38f, 57f })
                 for (int b = 0; b < RoadProfiles.Count; b++) RoadProfiles.Prewarm(b, len);
@@ -64,13 +72,11 @@ namespace Bendrunner.Tests.World
 
             Alloc alloc = Measure(step, Calls);
 
-            Stopwatch sw = Stopwatch.StartNew();
-            for (int i = 0; i < 200; i++) step();
-            sw.Stop();
-            double ms = sw.Elapsed.TotalMilliseconds / 200;
-            TestContext.WriteLine("[ROADTHEME] " + meshes + " mesh, SetThemeAll ortalama " + ms.ToString("0.000") + " ms; " + Calls
+            TimingProbe.Result time = TimingProbe.MedianMsPerCall(step, 20, 41, 3);
+            double ms = time.MedianMs;
+            TestContext.WriteLine("[ROADTHEME] " + meshes + " mesh, SetThemeAll " + time + "; " + Calls
                 + " cagrida GC(0) " + alloc.Collections + ", Mono kullanimi farki " + alloc.MonoBytes + " B");
-            Assert.Less(ms, 1.0, "SetThemeAll < 1 ms (" + meshes + " mesh)");
+            Assert.Less(ms, BudgetMs, "SetThemeAll median < " + BudgetMs + " ms (" + meshes + " mesh)");
             Assert.AreEqual(0, alloc.Collections, "SetThemeAll GC tetiklemez (" + Calls + " cagri)");
             Assert.Less(alloc.MonoBytes, 8 * 1024, "SetThemeAll yonetilen bellegi buyutmez (" + Calls + " cagri, 16 KB/cagri olsaydi 40 MB)");
         }
