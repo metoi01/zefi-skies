@@ -2,24 +2,72 @@
 
 A pastel, pixel-art endless runner for phones and the web: guide Zefi along a three-lane road that floats in the sky and bends toward the horizon.
 
+<p align="center">
+  <a href="docs/media/hero.mp4"><img src="docs/media/hero.gif" width="320" alt="Zefi Skies gameplay: a run that builds a near-miss multiplier and then goes into Fever"></a>
+</p>
+
 **Status:** prototype, not published to any store. Built with Unity 6 (6000.3.29f1).
 
 <p align="center">
   <img src="docs/img/menu.jpg" width="300" alt="Zefi Skies main menu: the title, Zefi standing on a pink striped tile, Play, Sound and Exit buttons">
 </p>
 
+## Gameplay clips
+
+Recorded from the real game. Click a clip for the MP4 (sharper and smaller than the GIF).
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/media/run-combo.mp4"><img src="docs/media/run-combo.gif" width="320" alt="Run and combo in the Morning biome"></a><br>
+      <b>Run and combo</b><br>
+      Coin chains and the near-miss multiplier climbing in the HUD (<a href="docs/media/run-combo.mp4">MP4</a>).
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/media/biome-tour.mp4"><img src="docs/media/biome-tour.gif" width="320" alt="Short cuts of all five biomes"></a><br>
+      <b>Biome tour</b><br>
+      Short cuts (about 1.6 s each) of Morning, Mint, Sunset, Dusk and Night (<a href="docs/media/biome-tour.mp4">MP4</a>).
+    </td>
+  </tr>
+</table>
+
+More clips (MP4):
+
+- [Fever](docs/media/fever.mp4): the Flow bar fills and Fever starts; the rainbow ribbon shows and the score multiplier rises from x2 to x4.
+- [Wagon](docs/media/wagon.mp4): riding a wagon in the Mint biome.
+- [Menu and run start](docs/media/menu-run-start.mp4): the title screen, Play, and the first seconds of a run.
+- [Slide and dive](docs/media/slide-dive.mp4): a slide, and a jump into a mid-air dive.
+- [Plane drop](docs/media/plane-drop.mp4): a carrier plane drops cargo; warning ring, falling crate, landing.
+- [Grumbo](docs/media/grumbo.mp4): a stumble, then Grumbo closing in from behind.
+- [Character](docs/media/character.mp4): studio clip of Zefi (idle, run, jump, slide, dive, stagger).
+
 ## Gallery
 
-| | | |
-|---|---|---|
-| ![Morning biome with a coin trail](docs/img/biome-morning.jpg) | ![Riding on top of a wagon in the Mint biome](docs/img/biome-mint-wagon.jpg) | ![Sunset biome](docs/img/biome-sunset.jpg) |
-| Morning | Riding a wagon in Mint | Sunset |
-| ![Dusk biome](docs/img/biome-dusk.jpg) | ![Night biome with moon and stars](docs/img/biome-night.jpg) | ![Fever level 2, multiplier x3 in the HUD](docs/img/fever-level2.jpg) |
-| Dusk | Night | Fever level 2 (x3) |
-| ![Fever level 3, multiplier x4 in the HUD](docs/img/fever-level3.jpg) | ![A plane drops an obstacle onto the road; its shadow marks the landing spot](docs/img/sky-drop.jpg) | ![Grumbo, a grumpy cloud, chasing Zefi](docs/img/grumbo-chase.jpg) |
-| Fever level 3 (x4) | Obstacle dropped from a plane | Grumbo is close |
-| ![Obstacles in the Morning biome](docs/img/obstacles-morning.jpg) | ![Obstacles in the Dusk biome](docs/img/obstacles-dusk.jpg) | ![Zefi sliding on its belly](docs/img/belly-slide.jpg) |
-| Obstacles (Morning) | Obstacles (Dusk) | Belly slide |
+| | | | | |
+|---|---|---|---|---|
+| ![Morning biome with a coin trail](docs/img/morning.jpg) | ![Mint biome](docs/img/mint.jpg) | ![Sunset biome](docs/img/sunset.jpg) | ![Dusk biome](docs/img/dusk.jpg) | ![Night biome with moon and stars](docs/img/night.jpg) |
+| Morning | Mint | Sunset | Dusk | Night |
+| ![Coin chain and the near-miss multiplier in the HUD](docs/img/combo.jpg) | ![Fever with the multiplier at x4 in the HUD](docs/img/fever.jpg) | ![A plane drops an obstacle onto the road; a ring marks the landing spot](docs/img/plane-drop.jpg) | ![Grumbo, a grumpy cloud, chasing Zefi](docs/img/grumbo.jpg) | ![Zefi sliding toward a high obstacle](docs/img/slide.jpg) |
+| Near-miss combo | Fever (x4) | Plane drop | Grumbo is close | Slide |
+
+## Character
+
+<p align="center">
+  <img src="docs/img/character-poses.jpg" width="720" alt="Zefi in six poses on a neutral background: idle, run, jump, slide, dive and stagger">
+</p>
+
+Six poses of Zefi, left to right: idle, run, jump, slide, dive and stagger, rendered at a finer pixel grid than the game uses so the face is readable. Full-size stills are in [docs/media/character](docs/media/character) and the larger sheet is [contact_sheet_character.png](docs/media/contact_sheet_character.png).
+
+## How the clips are made
+
+The clips were recorded with a scripted bot playing the real game, captured frame by frame at 30 fps with the game stepped at a fixed time step; they are silent. Fever is triggered faster than in normal play (coin events are streamed quickly to fill the Flow bar), and power-ups are switched off during capture so their banners stay out of the shot. Game rules are not changed. Details are in [docs/media/README.md](docs/media/README.md).
+
+To regenerate them (Windows, Unity and ffmpeg installed):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\capture-media.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-videos.ps1
+```
 
 ## Features
 

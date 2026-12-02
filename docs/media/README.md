@@ -10,9 +10,9 @@ Frames are 540 x 960 (portrait). The game renders 180 x 320 internally and the r
 |---|---|---|
 | Hero | `hero.gif` `hero.mp4` | A run that builds a near-miss multiplier and then goes into Fever. |
 | Run and combo | `run-combo.gif` `.mp4` `_poster.png` | Morning biome: coin chains and the near-miss multiplier climbing in the HUD. |
-| Fever | `fever.gif` `.mp4` `_poster.png` | Flow bar fills, then Fever level 1, 2 and 3: rainbow ribbon, "FEVER xN" and the score multiplier. |
+| Fever | `fever.gif` `.mp4` `_poster.png` | Flow bar fills, then Fever starts: rainbow ribbon, "FEVER xN" in the HUD and the score multiplier rising from x2 to x4. |
 | Wagon | `wagon.gif` `.mp4` `_poster.png` | The first wagon in the Mint biome: ramp up, coins on the deck, drop off the open end. |
-| Biome tour | `biome-tour.gif` `.mp4` `_poster.png` | Two-second cuts of all five biomes: Morning, Mint, Sunset, Dusk, Night. |
+| Biome tour | `biome-tour.gif` `.mp4` `_poster.png` | Cuts of about 1.6 s of all five biomes: Morning, Mint, Sunset, Dusk, Night. |
 | Menu and run start | `menu-run-start.mp4` `_poster.png` | The title screen, Play, and the first seconds of a run. |
 | Slide and dive | `slide-dive.mp4` `_poster.png` | A slide, and a jump into a mid-air dive. |
 | Plane drop | `plane-drop.mp4` `_poster.png` | A carrier plane drops cargo: warning ring, falling crate, landing (Sunset biome). |
