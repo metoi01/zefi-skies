@@ -26,6 +26,7 @@ namespace Bendrunner.Render
         private int _builtW = -1, _builtH = -1;
         private bool _builtHigh;
         private Canvas _canvas;
+        private Camera _screenCamera;
         private RawImage _background;
         private RawImage _image;
 
@@ -67,6 +68,7 @@ namespace Bendrunner.Render
             Texture.Create();
             TargetCamera.targetTexture = Texture;
 
+            EnsureScreenCamera();
             EnsureCanvas();
             _image.texture = Texture;
             RectTransform rt = _image.rectTransform;
@@ -79,6 +81,27 @@ namespace Bendrunner.Render
             if (TargetCamera == null) return;
             if (Screen.width != _builtW || Screen.height != _builtH || QualityHigh != _builtHigh)
                 Rebuild(Screen.width, Screen.height);
+        }
+
+        /// <summary>
+        /// Ekrana (Display 1) cizen kucuk kamera: yalniz arka plan rengini temizler, hicbir katmani cizmez. Oyun goruntusu
+        /// RenderTexture + Overlay Canvas ile geldigi icin ekrana cizen kamera yoktu ve Editor'un Game gorunumu
+        /// "No cameras rendering" yaziyordu.
+        /// </summary>
+        private void EnsureScreenCamera()
+        {
+            if (_screenCamera != null) return;
+
+            var go = new GameObject("PixelRendererScreenCamera");
+            go.transform.SetParent(transform, false);
+            _screenCamera = go.AddComponent<Camera>();
+            _screenCamera.clearFlags = CameraClearFlags.SolidColor;
+            _screenCamera.backgroundColor = Palette.SkyTop;
+            _screenCamera.cullingMask = 0;
+            _screenCamera.depth = -100f;
+            _screenCamera.allowHDR = false;
+            _screenCamera.allowMSAA = false;
+            _screenCamera.useOcclusionCulling = false;
         }
 
         private void EnsureCanvas()
@@ -132,6 +155,7 @@ namespace Bendrunner.Render
         {
             ReleaseTexture();
             if (_canvas != null) DestroyObj(_canvas.gameObject);
+            if (_screenCamera != null) DestroyObj(_screenCamera.gameObject);
         }
 
         private static void DestroyObj(Object o)
