@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Bendrunner.Core.Chunks;
 using Bendrunner.World;
 using UnityEngine;
 
@@ -121,10 +122,21 @@ namespace Bendrunner.Wiring
             Renderer[] rs;
             if (!_renderers.TryGetValue(go, out rs))
             {
-                rs = go.GetComponentsInChildren<Renderer>(true);
+                rs = IsWagon(go) ? NoRenderers : go.GetComponentsInChildren<Renderer>(true);
                 _renderers[go] = rs;
             }
             return rs;
+        }
+
+        private static readonly Renderer[] NoRenderers = new Renderer[0];
+
+        // Vagon kirpilmaz: tek pasli kontursuz malzeme (WagonFactory.Material), kesilince Ink kabugu birakmaz. Ustelik uzundur:
+        // kamera rampa basini gecince sinir kutusunun en yakin kosesi yakin duzlemin gerisine duser ve oyuncu guvertedeyken
+        // butun vagon gizlenirdi. Havuz nesnesinin turu degismez (ObstacleInfo.Kind), bu yuzden karar onbellege alinir.
+        private static bool IsWagon(GameObject go)
+        {
+            ObstacleInfo info = go.GetComponent<ObstacleInfo>();
+            return info != null && info.Kind == ObstacleKind.Wagon;
         }
 
         /// <summary>Kutunun kameraya en yakin kosesinin bakis yonundeki derinligi (m).</summary>
