@@ -527,6 +527,36 @@ namespace Bendrunner.Tests.Chunks
             TestContext.Out.WriteLine(sb.ToString());
         }
 
+        // Olcum (ritim karari): tam genislik Low satiri, ardindan tam genislik High satiri; Low sonundan High basina bosluk
+        // g sn iken bagimsiz oyuncu benzetimi (PlayerSim, dalis dahil) yasar mi? En kucuk yasanan g hiz basina yazilir.
+        // Gecilebilirlik kurali ActionGapSeconds 0,5'in altinda kalmali (kural temkinli); ritim kaliplari 0,8 kullanir.
+        [Test, Explicit("olcum")]
+        public void Measure_LowToHighReaction_MinGapSeconds()
+        {
+            StringBuilder sb = new StringBuilder("[COINRAPOR] Low -> High en kucuk bosluk (sn, PlayerSim):");
+            foreach (float v in new[] { 7.8f, 12f, 16f, 20f, 24f })
+            {
+                float best = float.NaN;
+                for (float g = 0.05f; g <= 1.0f + 1e-3f; g += 0.05f)
+                {
+                    List<ChunkObstacle> obs = new List<ChunkObstacle>();
+                    float zLow = 20f, zHigh = zLow + 0.7f + g * v;
+                    for (int l = 0; l < 3; l++)
+                    {
+                        obs.Add(new ChunkObstacle(l, zLow, zLow + 0.7f, ObstacleKind.Low));
+                        obs.Add(new ChunkObstacle(l, zHigh, zHigh + 0.6f, ObstacleKind.High));
+                    }
+                    ChunkMeta m = new ChunkMeta("rx", 57f, obs, 1);
+                    if (PlayerSim.Alive(new[] { m }, v)) { best = g; break; }
+                }
+                sb.AppendFormat(" v {0}: {1:0.00}", v, best);
+                Assert.IsFalse(float.IsNaN(best), "v " + v);
+                Assert.LessOrEqual(best, 0.5f + 1e-3f, "v " + v);
+            }
+            TestContext.Out.WriteLine(sb.ToString());
+            UnityEngine.Debug.Log(sb.ToString());
+        }
+
         // (h) Mutasyon: eski duz/bedava coin izi (BuildLegacy) a, b ve c olcutlerinin her birinde kalir.
         [Test]
         public void Mutation_LegacyTrail_FailsChoreographyChecks()

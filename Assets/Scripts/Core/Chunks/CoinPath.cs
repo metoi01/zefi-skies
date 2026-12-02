@@ -22,7 +22,9 @@ namespace Bendrunner.Core.Chunks
     ///    BoostPad: cagiran coin'ler, koridorda ritim. Vagon: rampa onu (DeckCoinLeadMeters), rampa ve guverte boyunca.
     ///  Oge secimi: vagon &gt; ziplama = egilme = firlatma &gt; boost &gt; kacis; imlec seridinden uzaklik basina ceza;
     ///  esitlikte tohum. Ogeler tek izlenebilir yol kurar (z basina tek coin); ogeye yaklasma serit degisimi en gec anda
-    ///  (oge baslangicindan v (Switch + React) once) coin'le cizilir; ardisik iki serit degisimi arasi &gt;= v (Switch + React).
+    ///  (oge baslangicindan v (Switch + React) once) coin'le cizilir; ardisik iki kacis arasi &gt;= v (Switch + LandReact)
+    ///  (slalom), yaklasmada &gt;= v (Switch + React). Kacis kivrilmasi izgaraya hizalanir (bir coin serit arasinda,
+    ///  EscapeKinkFraction). Parcanin ilk ogesinde yol giris seridinden degil ogenin seridinden baslayabilir (Teleport).
     ///  Ziplama zinciri: iki yay merkezi arasi &lt; v (T_air + JumpChainPad) ise ikincisi atlanir. Yetismeyen oge atlanir.
     /// RITIM. Engel bandi (her satir +- BandMeters) ve firlatma/inis pencereleri disindaki bos yolda GroupMinCoins-
     ///  GroupMaxCoins'lik gruplar: duz, kesikli (2 + bosluk + 2) ya da (son bolumde/koridorda) capraz serit gecisi;
