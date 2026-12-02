@@ -73,7 +73,7 @@ PlayMode tests render real frames, so they need a GPU (do not pass `-nographics`
 ## Architecture
 
 - **Pure C# cores** in `Assets/Scripts/Core` (`Chunks`, `Chase`, `Input`, `Motion`, `Score`, `Visual`): road-piece selection and passability rules, scoring, Flow/Fever, stumble rules, input recognition and the spring model. Almost all of it has no `UnityEngine` dependency and is tested in EditMode without a scene.
-- **MonoBehaviour layer** (`World`, `Pufo`, `Sky`, `Render`, `UI`, `Audio`, `Vfx`, `Chaser`, `Theme`) turns core decisions into meshes, materials, sound and HUD. `Assets/Scripts/Assembly/GameWiring.cs` connects the parts at startup.
+- **MonoBehaviour layer** (`World`, `Sky`, `Render`, `UI`, `Audio`, `Vfx`, `Chaser`, `Theme`, and the character in `Assets/Scripts/Pufo`) turns core decisions into meshes, materials, sound and HUD. `Assets/Scripts/Assembly/GameWiring.cs` connects the parts at startup.
 - **Generated content:** scenes are built by `Bendrunner.EditorTools.SceneBuilder`; the character, islands, obstacles and decor are meshes built from code; sound effects are synthesized.
 - **Assembly definitions:** one runtime assembly (`Bendrunner.Runtime`), editor-only tool assemblies, and per-area EditMode test assemblies plus one PlayMode test assembly.
 
