@@ -11,6 +11,7 @@ namespace Bendrunner.Wiring
     /// Cull Back + ters kabuk kontur Cull Front. Yakin duzlem nesneyi kesince on yuzler kirpilir; engelde kabugun
     /// ici Ink renginde dev bir dikdortgen, coin'de dev sari yarim disk olarak kalir (Fever ekran goruntusunde gorulen).
     /// Duzleme degen nesne oyuncunun ~3 m gerisindedir; yalniz Renderer kapanir (collider/oyun ayni).
+    /// Vagonlar haric: tek pasli kontursuz malzemeleri kesilince kabuk birakmaz ve oyuncu ustlerinde kosarken gorunur kalmalidir.
     ///
     /// Coin/guclendirici Renderer'larini toplama mantigi da yonetir (PickupVisibility): burada AYRI bir
     /// "cullHidden" kaydi tutulur ve gorunurluk = !Collected &amp;&amp; !cullHidden. Kirpmadan cikan nesne yalniz

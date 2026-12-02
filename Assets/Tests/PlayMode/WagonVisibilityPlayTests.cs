@@ -19,7 +19,8 @@ namespace Bendrunner.Tests.Wagon
     /// Vagon guvertede gorunur kalir: GERCEK Level sahnesi (GameWiring + NearClipCuller + CameraFollow, GPU'lu). Dunya bolge 2'den
     /// akar; VarietyBot vagon ogreticisinin onundeki son engele dek oynar, sonra test orta seride gecip rampadan guverteye cikar.
     /// Oyuncu rampada ve duz guvertedeyken her karede: vagon nesnesi aktif, Renderer acik, NearClipCuller gizlemiyor, Renderer
-    /// sinir kutusu kamera frustum'unda ve oyuncunun 3 m onundeki guverte noktasi ekranda (yakin duzlemin onunde).
+    /// sinir kutusu kamera frustum'unda ve oyuncunun 3 m onundeki guverte noktasi ekranda (yakin duzlemin onunde); Pufo govdesi de
+    /// cizilir, frustum'da ve ayaginin ustunde.
     /// Hata (oyun ici gorulen): vagon uzun; kamera rampa basini gecince sinir kutusunun en yakin kosesi yakin duzlemin
     /// gerisine duser ve NearClipCuller butun vagonu gizlerdi (guvertede vagon "yok oluyordu").
     /// Mutasyon: NearClipCuller'daki vagon istisnasi kaldirilinca bu test kirmizi.
@@ -166,6 +167,7 @@ namespace Bendrunner.Tests.Wagon
                     else if (culler.IsCullHidden(wagon)) why = "NearClipCuller gizli sayiyor";
                     else if (!GeometryUtility.TestPlanesAABB(planes, r.bounds)) why = "sinir kutusu frustum disinda";
                     else if (vp.z <= cam.nearClipPlane || vp.x < 0f || vp.x > 1f || vp.y < 0f || vp.y > 1f) why = "onundeki guverte noktasi ekranda degil (vp " + vp + ")";
+                    else why = PufoProblem(cam, planes);
                     if (why != null)
                     {
                         bad++;
@@ -184,6 +186,25 @@ namespace Bendrunner.Tests.Wagon
                 Assert.AreEqual(0, bad, tag + ": rampada ve guvertede vagon her karede gorunur; ilk hata " + firstBad);
                 yield return UnloadAll();
             }
+        }
+
+        // Pufo rampada ve guvertede gorunur: govde renderer'lari acik, sinir kutusu frustum'da ve yakin duzlemin onunde, govde
+        // merkezi vagonun ust yuzunun (ayak + 0,1 m) ustunde (guverteye gomulu degil).
+        private string PufoProblem(Camera cam, Plane[] planes)
+        {
+            Renderer[] rs = _w.Pufo.GetComponentsInChildren<Renderer>();
+            int shown = 0;
+            Bounds all = new Bounds();
+            foreach (Renderer r in rs)
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy || r.bounds.size.y < 0.3f) continue; // golge diski haric
+                if (shown++ == 0) all = r.bounds; else all.Encapsulate(r.bounds);
+            }
+            if (shown == 0) return "Pufo govdesi cizilmiyor";
+            if (!GeometryUtility.TestPlanesAABB(planes, all)) return "Pufo frustum disinda";
+            if (NearClipCuller.MinDepth(all, cam.transform.position, cam.transform.forward) <= cam.nearClipPlane) return "Pufo yakin duzlemde";
+            if (all.center.y < Pos.y + 0.1f) return "Pufo govdesi zeminin altinda (y " + all.center.y.ToString("0.00") + ", ayak " + Pos.y.ToString("0.00") + ")";
+            return null;
         }
 
         // Donuk karede telefon cozunurlugunde ekran karesi (PixelRenderer ic dokusu, tamsayi olcekli; WagonCaptureTests ile ayni yerlesim).
