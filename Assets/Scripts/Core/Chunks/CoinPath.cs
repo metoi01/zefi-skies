@@ -130,6 +130,7 @@ namespace Bendrunner.Core.Chunks
         private static readonly sbyte[] CellLane = new sbyte[MaxCells];
         private static readonly float[] CellShift = new float[MaxCells];
         private static readonly float[] CellY = new float[MaxCells];
+        private static readonly float[] CellDz = new float[MaxCells]; // izgaradan kayma (yalniz SwingBar yayi, |dz| <= 1)
         private static readonly bool[] CellNoRhythm = new bool[MaxCells];
         private static readonly float[] RowStart = new float[MaxRows];
         private static readonly float[] RowEnd = new float[MaxRows];
@@ -222,7 +223,7 @@ namespace Bendrunner.Core.Chunks
 
             for (int k = 0; k < _cells; k++)
             {
-                if (CellLane[k] >= 0) into.Add(new CoinSpot(CellLane[k], CellZ(k), CellY[k], CellShift[k]));
+                if (CellLane[k] >= 0) into.Add(new CoinSpot(CellLane[k], CellZ(k) + CellDz[k], CellY[k], CellShift[k]));
             }
             _chunk = null;
         }
@@ -258,6 +259,7 @@ namespace Bendrunner.Core.Chunks
                 CellLane[k] = -1;
                 CellShift[k] = 0f;
                 CellY[k] = 0f;
+                CellDz[k] = 0f;
                 CellNoRhythm[k] = false;
             }
             _rows = 0;
@@ -443,17 +445,24 @@ namespace Bendrunner.Core.Chunks
         // Hucreye coin: hucre bossa ve coin engel hacmine girmiyorsa. lanePos: serit cinsinden yanal konum (0..2).
         private static bool Put(int k, float lanePos, float y)
         {
+            return Put(k, lanePos, y, 0f);
+        }
+
+        // dz: coin hucre z'sinden bu kadar kayar (|dz| <= 1: sira bozulmaz).
+        private static bool Put(int k, float lanePos, float y, float dz)
+        {
             if (k < 0 || k >= _cells || CellLane[k] >= 0) return false;
             int lane = (int)Math.Round(lanePos);
             if (lane < 0) lane = 0;
             if (lane > PassabilityTuning.LaneCount - 1) lane = PassabilityTuning.LaneCount - 1;
             float shift = lanePos - lane;
             if (Math.Abs(shift) < 1e-3f) shift = 0f;
-            float z = CellZ(k);
+            float z = CellZ(k) + dz;
             if (!Clear((lane - 1 + shift) * PassabilityTuning.LaneSpacing, z, y)) return false;
             CellLane[k] = (sbyte)lane;
             CellShift[k] = shift;
             CellY[k] = y;
+            CellDz[k] = dz;
             return true;
         }
 
@@ -756,18 +765,20 @@ namespace Bendrunner.Core.Chunks
         {
             float half = 0.5f * _v * PassabilityTuning.JumpAirTime;
             bool swing = o.Kind == ObstacleKind.SwingBar;
+            // SwingBar: yay coin'leri cubuk merkezine hizali (merkez +- 2, 4, ...): ip hatti bos, bosluk her zaman 4 m.
+            float dz = swing ? c - CellZ(Math.Max(0, CellAtOrBefore(c + 0.5f * SpacingMeters))) : 0f;
             int last = -1;
             // Kalkis ve inis pisti (yerde).
-            for (int k = CellAtOrAfter(c - half - ArcRunwayCoins * SpacingMeters); k < CellAtOrAfter(c - half) && k < _cells; k++)
-                Put(k, o.Lane, ChunkDecor.CoinY);
-            for (int k = CellAtOrBefore(c + half) + 1; k <= CellAtOrBefore(c + half + ArcRunwayCoins * SpacingMeters) && k < _cells; k++)
-                if (Put(k, o.Lane, ChunkDecor.CoinY)) last = k;
-            for (int k = CellAtOrAfter(c - half); k <= CellAtOrBefore(c + half) && k < _cells; k++)
+            for (int k = CellAtOrAfter(c - half - ArcRunwayCoins * SpacingMeters - dz); k < CellAtOrAfter(c - half - dz) && k < _cells; k++)
+                Put(k, o.Lane, ChunkDecor.CoinY, dz);
+            for (int k = CellAtOrBefore(c + half - dz) + 1; k <= CellAtOrBefore(c + half + ArcRunwayCoins * SpacingMeters - dz) && k < _cells; k++)
+                if (Put(k, o.Lane, ChunkDecor.CoinY, dz)) last = k;
+            for (int k = CellAtOrAfter(c - half - dz); k <= CellAtOrBefore(c + half - dz) && k < _cells; k++)
             {
-                float z = CellZ(k);
+                float z = CellZ(k) + dz;
                 if (swing && Math.Abs(z - c) < SwingCoinClearMeters) continue;
                 float y = Math.Max(ChunkDecor.CoinY, JumpArcY(z, c, _v));
-                if (Put(k, o.Lane, y) && k > last) last = k;
+                if (Put(k, o.Lane, y, dz) && k > last) last = k;
             }
             return last;
         }
