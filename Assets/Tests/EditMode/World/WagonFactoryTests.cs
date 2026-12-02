@@ -11,7 +11,7 @@ namespace Bendrunner.Tests.World
     /// <summary>
     /// Vagon gorseli: mesh butcesi (&lt;= 300 kose, modul &lt;= 120), tek pass malzeme,
     /// 5 biyom icin 5 mesh (ayni vagon silueti, biyom boyasi), ust yuz her yol rengine karsi dE >= 15 (CIE76) ve adacayindan uzak,
-    /// rampa = ust yuz x 0,86, rampa tabani lavanta bant, rampa ucu noktalar, yan ve uc yuz = biyom boyasi + koyu esik/tekerlek,
+    /// rampa = ahsap (RampColorFor), rampa tabani lavanta bant, rampa ucu noktalar, yan ve uc yuz = biyom boyasi + koyu esik/tekerlek,
     /// vagon ayrintilari (boji tekerlekleri, pencere sirasi, kusak), mesh yuksekligi GroundField (Deck) profiliyle
     /// ayni ve ObstacleFactory kaydi (tag, trigger, yan duvarlar). Mutasyonlar (elle denendi, kirmizi dondu): rampa yuksekligi
     /// 0,9 x; ust yuz rengi = yol kremi; Wagon IsPlain disi (WorldOutlined 2 pass); rampa rengi = ust yuz.
@@ -161,7 +161,7 @@ namespace Bendrunner.Tests.World
                 for (int i = 0; i < v.Length; i++)
                 {
                     if (n[i].x < 0.99f) continue; // sag yan
-                    if (SameRgb(c[i], Palette.Shadow) && v[i].y < WagonFactory.WheelY + WagonFactory.WheelRadius + 0.01f) wheelVerts++;
+                    if (SameRgb(c[i], Palette.ObstacleLavender) && v[i].y < WagonFactory.WheelY + WagonFactory.WheelRadius + 0.01f) wheelVerts++;
                     if (SameRgb(c[i], l.Window) && v[i].y >= WagonFactory.WindowBottom - 1e-3f) windowVerts++;
                     if (SameRgb(c[i], l.Trim) && v[i].y >= WagonFactory.BeltBottom - 1e-3f && v[i].y <= WagonFactory.BeltTop + 1e-3f) beltVerts++;
                     if (SameRgb(c[i], Palette.ObstacleDark) && Mathf.Abs(v[i].y - WagonFactory.BodyBottom) < 1e-3f) sillVerts++;
@@ -273,16 +273,16 @@ namespace Bendrunner.Tests.World
         }
 
         [Test]
-        public void Ramp_Is86PercentOfTopFace_WithLavenderFootBand_AndTopColoredDots()
+        public void Ramp_IsWood_WithLavenderFootBand_AndTopColoredDots()
         {
             for (int b = 0; b < ZoneRules.BiomeCount; b++)
             {
                 Mesh m = WagonFactory.GetMesh(b, 24f, Front);
                 Color32 deck = DominantTopColor(m, 7f, 23f, 2.4f, 2.6f);
                 Color32 ramp = DominantTopColor(m, 1f, 5f, 0.3f, 2.2f);
-                Assert.AreEqual(0.86f, ramp.r / (float)deck.r, 0.02f, "biyom " + b + " rampa = ust yuz x 0,86 (r)");
-                Assert.AreEqual(0.86f, ramp.g / (float)deck.g, 0.02f, "g");
-                Assert.AreEqual(0.86f, ramp.b / (float)deck.b, 0.02f, "b");
+                Assert.IsTrue(SameRgb(ramp, WagonFactory.RampColorFor(b)), "biyom " + b + " rampa yuzeyi ahsap (RampColorFor), renk " + Hex(ramp));
+                Assert.Greater(ramp.r, ramp.b + 40, "biyom " + b + " rampa sicak ahsap tonu (yesil degil)");
+                Assert.Greater(ramp.r, ramp.g, "biyom " + b + " rampa sicak ahsap tonu");
 
                 Vector3[] v = m.vertices;
                 Color32[] c = m.colors32;
@@ -365,7 +365,7 @@ namespace Bendrunner.Tests.World
                     Color32 deckTop = WagonFactory.TopColorFor(b), rampTop = WagonFactory.RampColorFor(b);
                     Color32 lav = Palette.ObstacleLavender, dark = Palette.ObstacleDark;
                     WagonFactory.Livery l = WagonFactory.LiveryFor(b);
-                    var family = new List<Color32> { l.Body, l.Trim, l.Window, dark, Palette.Shadow, Palette.Ink, RoadPalette.Scale(l.Body, 0.82f) };
+                    var family = new List<Color32> { l.Body, l.Trim, l.Window, dark, Palette.Shadow, Palette.ObstacleLavender, Palette.Ink, RoadPalette.Scale(l.Body, 0.82f) };
                     Vector3[] v = m.vertices;
                     Color32[] c = m.colors32;
                     int[] t = m.triangles;
@@ -377,7 +377,7 @@ namespace Bendrunner.Tests.World
                         Color32 col = c[t[i]];
                         if (centroid.y > 0.05f && fn.y > 0.9f)
                         {
-                            // Ust yuz: guverte TopColor, rampa RampColor (+-%8 derz tonu); rampa tabani bandi lavanta; kenar seridi (0,40 m)
+                            // Ust yuz: guverte TopColor, rampa RampColor (ahsap) ve serit tonlari; rampa tabani bandi lavanta; kenar seridi (0,40 m)
                             // guvertede govde boyasi, rampada ObstacleDark.
                             topTris++;
                             bool ramp = flags != 0 && centroid.z < WagonFactory.RampLength;
@@ -385,8 +385,15 @@ namespace Bendrunner.Tests.World
                             bool footBand = ramp && centroid.z < WagonFactory.RampBandLength + 0.01f;
                             if (footBand) Assert.IsTrue(SameRgb(col, lav), "biyom " + b + ": rampa taban bandi ObstacleLavender");
                             else if (edge) Assert.IsTrue(SameRgb(col, ramp ? dark : l.Body), "biyom " + b + ": kenar seridi (rampa koyu, guverte govde boyasi)");
-                            else Assert.IsTrue(WithinPercent(col, ramp ? rampTop : deckTop, 8.7f),
-                                "biyom " + b + ": ust yuz TopColor/RampColor +-%8, renk " + col.r + "," + col.g + "," + col.b + " z " + centroid.z.ToString("0.0"));
+                            else
+                            {
+                                // Duz yuz rengi ya da onun ince serit tonu (cati kaburgasi / tahta derzi); rampa-guverte sinirindaki kaburga iki
+                                // yana tasar, bu yuzden sinirda iki aile de kabul.
+                                Color32 own = ramp ? rampTop : deckTop;
+                                bool ok = SameRgb(col, own) || SameRgb(col, RoadPalette.Scale(own, WagonFactory.LineShade))
+                                          || (Mathf.Abs(centroid.z - WagonFactory.RampLength) < 0.1f && SameRgb(col, RoadPalette.Scale(deckTop, WagonFactory.LineShade)));
+                                Assert.IsTrue(ok, "biyom " + b + ": ust yuz TopColor/RampColor ya da serit tonu, renk " + col.r + "," + col.g + "," + col.b + " z " + centroid.z.ToString("0.0"));
+                            }
                         }
                         else if (Mathf.Abs(fn.x) > 0.95f)
                         {
