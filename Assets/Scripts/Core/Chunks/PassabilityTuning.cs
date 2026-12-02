@@ -102,6 +102,19 @@ namespace Bendrunner.Core.Chunks
         /// <summary>Ayni seritte iki ziplama eylemi arasi >= v x (T_air + JumpChainPad).</summary>
         public const float JumpChainPad = 0.2f;
 
+        /// <summary>
+        /// Ziplama ritmi kaliplarinda (Phrase.JumpRhythm) ziplama inisinden sonraki egilme icin tepki suresi (sn): Low
+        /// satiri ortasindan High satiri basina 0,5 T_air + bu. Gecilebilirlik kurali ActionGapSeconds (0,5) aynen kalir;
+        /// 0,8 yalniz ritim kaliplarinin yerlesimi (PlayerSim: dalisla 0,5 de gecilir, 0,8 insan icin rahat ritim).
+        /// </summary>
+        public const float RhythmReactSeconds = 0.8f;
+
+        /// <summary>Ziplama ritmi kaliplarinda ilk satirin z'si (m, parca basina gore).</summary>
+        public const float RhythmStartMeters = 6f;
+
+        /// <summary>Ziplama ritmi: satir z = RhythmStartMeters + Z (sn) x (vMax + RhythmSpeedPad); pay kural esiginin ustunde tutar.</summary>
+        public const float RhythmSpeedPad = 0.5f;
+
         /// <summary>Iki ziplama engeli tek ziplamaya sigar: zEnd2 - zStart1 &lt;= v_lo x T_air - SingleJumpPadMeters.</summary>
         public const float SingleJumpPadMeters = 1f;
 

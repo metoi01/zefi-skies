@@ -13,21 +13,33 @@ namespace Bendrunner.Core.Chunks
         Magnet = 3
     }
 
-    /// <summary>Tek coin yeri. Z parca koordinati (0 = parca basi), Y yoldan yukseklik (m).</summary>
+    /// <summary>Tek coin yeri. Z parca koordinati (0 = parca basi), Y yoldan yukseklik (m).
+    /// Shift: seritten yanal kayma, serit araligi biriminde (-0,5..0,5): x = serit x + Shift x LaneSpacing
+    /// (serit degisimi egrisi uzerindeki coin; Lane en yakin serit).</summary>
     public readonly struct CoinSpot
     {
         public readonly int Lane;
         public readonly float Z;
         public readonly float Y;
+        public readonly float Shift;
 
         public CoinSpot(int lane, float z, float y)
+            : this(lane, z, y, 0f)
+        {
+        }
+
+        public CoinSpot(int lane, float z, float y, float shift)
         {
             if (lane < 0 || lane >= PassabilityTuning.LaneCount)
                 throw new ArgumentOutOfRangeException("lane", "Serit 0..2 olmali.");
             Lane = lane;
             Z = z;
             Y = y;
+            Shift = shift;
         }
+
+        /// <summary>Yol merkezine gore x (m).</summary>
+        public float X { get { return (Lane - 1 + Shift) * PassabilityTuning.LaneSpacing; } }
     }
 
     /// <summary>Guclendirici yuvasi (parca koordinati).</summary>

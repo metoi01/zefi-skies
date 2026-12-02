@@ -190,6 +190,7 @@ namespace Bendrunner.World
         private int _chunkIndex;
         private int _forcedChunkInZone;
         private int _coinLane = 1;
+        private readonly List<CoinSpot> _coinSpots = new List<CoinSpot>(64);
         private int _nextObstacleId = 1;
         private bool _resetPending;
         private bool _begun;
@@ -493,7 +494,8 @@ namespace Bendrunner.World
             }
         }
 
-        // Coin izi: giris parcasinda el yapimi dekor, digerlerinde CoinPath (onceki parcanin cikis seridinden).
+        // Coin koreografisi: giris parcasinda el yapimi dekor, digerlerinde CoinPath (onceki parcanin son coin seridinden;
+        // bolge kosu mesafesinden). Liste yeniden kullanilir (parca basina ayirma yok).
         private void SpawnCoins(ActiveChunk chunk, float speed)
         {
             Transform root = chunk.Root.transform;
@@ -503,61 +505,16 @@ namespace Bendrunner.World
                 for (int i = 0; i < decor.Coins.Count; i++) PlaceCoin(chunk, root, decor.Coins[i]);
                 return;
             }
-            List<CoinSpot> coins = CoinPath.Build(chunk.Meta, _coinLane, speed, unchecked(Seed * 486187739 + _chunkIndex));
-            for (int i = 0; i < coins.Count; i++)
-                if (!InSwingArc(chunk.Meta, coins[i], speed)) PlaceCoin(chunk, root, coins[i]);
-            PlaceSwingArcs(chunk, root, speed);
-            if (coins.Count > 0) _coinLane = coins[coins.Count - 1].Lane;
-        }
-
-        /// <summary>
-        /// SwingBar-Low cevresinde coin izi burada yeniden kurulur (CoinPath'e dokunmadan): o seritte yay araligindaki
-        /// CoinPath coinleri yerine, cubuk merkezinin iki yaninda 2 m arayla ziplama yayi (CoinPath.JumpArcY) konur;
-        /// ip/cubuk hatti (merkez +-SwingCoinClearMeters) bos kalir (coin agirlik topu ya da cubugu kapatan sutun gibi
-        /// okunuyordu). Iz kopmaz: merkez cevresindeki bosluk 4 m.
-        /// </summary>
-        public const float SwingCoinClearMeters = 1.2f;
-
-        private static bool InSwingArc(ChunkMeta meta, CoinSpot c, float speed)
-        {
-            IReadOnlyList<ChunkObstacle> obs = meta.Obstacles;
-            float half = 0.5f * speed * PassabilityTuning.JumpAirTime;
-            for (int i = 0; i < obs.Count; i++)
-            {
-                ChunkObstacle o = obs[i];
-                if (o.Kind != ObstacleKind.SwingBar || o.FinalKind != ObstacleKind.Low || o.Lane != c.Lane) continue;
-                float center = 0.5f * (o.ZStart + o.ZEnd);
-                if (Mathf.Abs(c.Z - center) <= half) return true;
-            }
-            return false;
-        }
-
-        private void PlaceSwingArcs(ActiveChunk chunk, Transform root, float speed)
-        {
-            IReadOnlyList<ChunkObstacle> obs = chunk.Meta.Obstacles;
-            float half = 0.5f * speed * PassabilityTuning.JumpAirTime;
-            for (int i = 0; i < obs.Count; i++)
-            {
-                ChunkObstacle o = obs[i];
-                if (o.Kind != ObstacleKind.SwingBar || o.FinalKind != ObstacleKind.Low) continue;
-                float center = 0.5f * (o.ZStart + o.ZEnd);
-                for (float d = CoinPath.SpacingMeters; d <= half; d += CoinPath.SpacingMeters)
-                {
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        float z = center + side * d;
-                        if (z < 0f || z > chunk.Length || Mathf.Abs(z - center) < SwingCoinClearMeters) continue;
-                        float y = Mathf.Max(ChunkDecor.CoinY, CoinPath.JumpArcY(z, center, speed));
-                        PlaceCoin(chunk, root, new CoinSpot(o.Lane, z, y));
-                    }
-                }
-            }
+            int zone = ForceZone > 0 ? ForceZone : ZoneRules.ZoneAt(chunk.StartZ - _originZ);
+            CoinPath.Build(chunk.Meta, _coinLane, speed, unchecked(Seed * 486187739 + _chunkIndex), zone, _coinSpots);
+            for (int i = 0; i < _coinSpots.Count; i++) PlaceCoin(chunk, root, _coinSpots[i]);
+            if (_coinSpots.Count > 0) _coinLane = _coinSpots[_coinSpots.Count - 1].Lane;
         }
 
         private void PlaceCoin(ActiveChunk chunk, Transform root, CoinSpot c)
         {
             GameObject go = _coinPool.Get(root);
-            go.transform.localPosition = new Vector3(WorldLayout.LaneX(c.Lane), c.Y, c.Z);
+            go.transform.localPosition = new Vector3(WorldLayout.LaneX(c.Lane) + c.Shift * WorldLayout.LaneSpacing, c.Y, c.Z);
             go.GetComponent<CoinPickup>().ResetPickup();
             chunk.Coins.Add(go);
         }

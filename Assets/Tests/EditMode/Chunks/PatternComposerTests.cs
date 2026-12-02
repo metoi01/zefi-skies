@@ -415,6 +415,12 @@ namespace Bendrunner.Tests.Chunks
                     Assert.IsTrue(p.SetPiece, p.Id);
                     continue;
                 }
+                if (p.JumpRhythm)
+                {
+                    // Ziplama ritmi kaliplari da biyomlar arasi ortak set-piece'tir (CoinChoreographyTests); biyom sayimina girmez.
+                    Assert.IsTrue(p.SetPiece, p.Id);
+                    continue;
+                }
                 regular++;
                 if (p.BiomeMask == PatternLibrary.AllBiomesMask)
                 {
