@@ -15,7 +15,9 @@ namespace Bendrunner.Tests.Fever
     /// (1) Yogun coin dizisi (her zaman kosar, ~25 sn'lik oyun zamani; gercek Level, dunyadan yalitik): Fever basladiktan
     ///     sonra seviye coin'le yigilir (L3'e ulasilir: "boost katlanir"), ama bir Fever 20,5 sn'yi asmaz (tavan) ve bitince
     ///     coin akmaya devam etse de Flow en az 5,5 sn bos kalir (bekleme).
-    /// (2) Bot olcumu (Explicit, 3 tohum x 240 sn, VarietyBot, kalkansiz, olumde yeniden baslar; olum nedeni loglanir):
+    /// (2) Bot olcumu (Explicit, 3 tohum x 240 sn, coin izleyen bot CoinFollowerBot: VarietyBot'un plani + coin kumesine
+    ///     serit tercihi, kumelerin %10'unu kacirir; kalkansiz, olumde yeniden baslar; olum nedeni loglanir). Coin
+    ///     koreografisinden once coin izi cozucunun yolundaydi, plan izleyen bot onu kendiliginden topluyordu:
     ///     guclu bot (tum coin'ler): Fever'da gecen oran &lt;= %30, iki Fever arasi ortalama &gt;= 25 sn, Fever basina seviye
     ///     atlama &lt;= 1, L3'e varan Fever &lt; %20, her Fever &lt;= 20,5 sn, her bitisten sonra &gt;= 5,5 sn Flow bos.
     ///     Guclu botta ilk Fever ortalamasi 15-35 sn. Sira atlayan bot (coin siralarinin %50'si; atlanan sira seriyi koparir):
@@ -175,6 +177,9 @@ namespace Bendrunner.Tests.Fever
         private static readonly int[] Seeds3 = { 31337, 4242, 9001 };
         private static readonly int[] Seeds5 = { 31337, 4242, 9001, 777, 2026 };
 
+        // Coin izleyen bot her coin kumesini bu olasilikla kacirir (insan payi; CoinFollowerBot).
+        private const float CoinMissChance = 0.1f;
+
         private IEnumerator RunBots(float rowTake, System.Action<BotStats> done) { return RunBots(rowTake, Seeds3, false, done); }
 
         // feverOff: Fever'in oyuncu etkisi kapali (DisableFeverBoost): oturum Fever'i (skor/HUD) surer; olum karsilastirmasi icin.
@@ -184,7 +189,7 @@ namespace Bendrunner.Tests.Fever
             var st = new BotStats { MinInterval = float.PositiveInfinity, ShortestCooldown = float.PositiveInfinity, Seeds = seeds.Length, Firsts = new List<float>() };
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             bool weak = rowTake < 1f;
-            string label = (weak ? "sira atlayan bot (siralarin %" + Mathf.RoundToInt(rowTake * 100f) + "'i)" : "guclu bot")
+            string label = (weak ? "sira atlayan bot (siralarin %" + Mathf.RoundToInt(rowTake * 100f) + "'i)" : "guclu bot") + " [coin izleyen]"
                            + (feverOff ? " [Fever oyuncu etkisi KAPALI]" : "");
             foreach (int seed in seeds)
             {
@@ -202,7 +207,7 @@ namespace Bendrunner.Tests.Fever
                 yield return Frames(10);
                 w.World.Begin(seed);
                 yield return null;
-                var bot = new VarietyBot(w.World, w.Player);
+                var bot = new CoinFollowerBot(w.World, w.Player, CoinMissChance, seed);
                 RunSession s = w.Ui.Session;
 
                 const int total = 240 * 60;
@@ -277,7 +282,8 @@ namespace Bendrunner.Tests.Fever
                 Debug.Log("[FEVER-BAL] " + label + " tohum " + seed + ": Fever " + starts.Count + " kez, ilk " + first.ToString("0.0", inv)
                           + " sn, ortalama aralik " + mean.ToString("0.0", inv) + " sn, Fever'da %" + active.ToString("0.0", inv)
                           + ", seviye atlama " + _levelUps + ", en yuksek seviye L1/L2/L3 = " + l1 + "/" + l2 + "/" + l3
-                          + ", coin " + coins + ", olum " + deathLog.Count + (deathLog.Count > 0 ? " [" + string.Join("; ", deathLog) + "]" : "")
+                          + ", coin " + coins + " (izledi " + bot.Follows + ", kacirdi " + bot.Misses + ", guvensiz " + bot.Unsafe + ")"
+                          + ", olum " + deathLog.Count + (deathLog.Count > 0 ? " [" + string.Join("; ", deathLog) + "]" : "")
                           + ", baslangiclar [" + string.Join(", ", starts.ConvertAll(x => x.ToString("0", inv))) + "]");
                 Assert.Greater(starts.Count, 0, "pozitif kontrol: bot Fever'a girdi (tohum " + seed + ")");
                 st.Fevers += starts.Count;
