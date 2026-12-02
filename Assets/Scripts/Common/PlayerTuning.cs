@@ -90,12 +90,12 @@ public static class PlayerTuning
     public const float BoostHoldSeconds = Bendrunner.Core.Chunks.PassabilityTuning.BoostCorridorSeconds;
     /// <summary>Kosu hizi bunun ustundeyse BoostPad hiz vermez (yalniz coin koridoru).</summary>
     public const float BoostMaxSpeed = Bendrunner.Core.Chunks.PassabilityTuning.BoostMaxSpeed;
-    /// <summary>Bosluk dususu esigi: ayak y'si bunun altina inince GapFall (bolum 3B).</summary>
+    /// <summary>Bosluk dususu esigi: ayak y'si bunun altina inince GapFall.</summary>
     public const float GapFallY = Bendrunner.Core.Chunks.PassabilityTuning.GapFallY;
     /// <summary>Bulut agi geri firlatma hizi (m/sn), serit ayni.</summary>
     public const float GapBounceV0 = 6f;
 
-    // --- Yer yuksekligi (vagon guvertesi, bolum 1B): zemin = groundY + GroundField.HeightAt ---
+    // --- Yer yuksekligi (vagon guvertesi): zemin = groundY + GroundField.HeightAt ---
     /// <summary>Rampa egimi tan 22,6 = DeckTopY / DeckRampMeters (2,5 / 6): zemin kare basina en cok ileri yol x bu kadar degisirse yuzeyde kalinir.</summary>
     public const float DeckStickSlope = Bendrunner.Core.Chunks.PassabilityTuning.DeckTopY / Bendrunner.Core.Chunks.PassabilityTuning.DeckRampMeters;
     /// <summary>Kare adimi payi (carpan): rampa kare adimi tam egimde, kayan nokta ve hiz durtusu icin %5.</summary>

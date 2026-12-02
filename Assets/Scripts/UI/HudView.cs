@@ -17,7 +17,7 @@ namespace Bendrunner.UI
     }
 
     /// <summary>
-    /// Oyun ici HUD (sanat yonu bolum 7 eskizi). Skor/coin/near-miss/Flow'u RunSession'dan her
+    /// Oyun ici HUD. Skor/coin/near-miss/Flow'u RunSession'dan her
     /// karede okur; guclendirici ikonlari PowerUpEvents'e abone olur (OnEnable/OnDisable).
     /// TUM hareket Spring ile; elle sure/ease yok. ReducedMotion: durtu ve ucus yok, degerler
     /// hedefe tek adimda gider.
@@ -25,7 +25,7 @@ namespace Bendrunner.UI
     /// </summary>
     public sealed class HudView : MonoBehaviour
     {
-        // Durtu buyuklukleri (yay hizi; tepe yer degistirme ~ v / omega). Sanat yonu "kucuk durtu".
+        // Durtu buyuklukleri (yay hizi; tepe yer degistirme ~ v / omega). "Kucuk durtu".
         private const float CountPulse = 3.0f;
         private const float BadgePulse = 3.5f;
         private const float BarKick = 2.5f;

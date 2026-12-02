@@ -15,7 +15,7 @@ namespace Bendrunner.Core.Chunks
     ///    ve parca sonundan EdgeWindowMeters ONCE biter; oyuncu orada bu parcanin ExitSafeMask
     ///    seritlerinden birinde yerlesik olmali.
     ///  - Hesap izgarali ve muhafazakar yuvarlar: "gecilebilir" diyorsa gercekten gecilebilir.
-    /// Dunya cesitliligi (bolum 2) eklemeleri:
+    /// Dunya cesitliligi eklemeleri:
     ///  - Ziplama eylemleri (Low, Gap, SwingBar-Low) ve egilme eylemleri (High, Tunnel, SwingBar-High).
     ///    Iki ziplama (seritten bagimsiz: a'yi ziplayan oyuncu havada serit degistirse de havadadir): arasi
     ///    &gt;= v (T_air + JumpChainPad) ya da tek ziplamaya sigar (zEnd2 - zStart1 &lt;= v_lo T_air - 1); degilse ikinci

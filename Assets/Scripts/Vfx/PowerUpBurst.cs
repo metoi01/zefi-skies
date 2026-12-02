@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Bendrunner.Vfx
 {
-    /// <summary>Guclendirici turu -> efekt renkleri (Palette; sanat yonu: ornament yok, iki ton).</summary>
+    /// <summary>Guclendirici turu -> efekt renkleri (Palette; susleme yok, iki ton).</summary>
     public static class PowerUpVfxColors
     {
         public static Color32 Main(PowerUpKind kind)

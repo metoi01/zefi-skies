@@ -2,7 +2,7 @@ using System;
 
 namespace Bendrunner.Core.Chunks
 {
-    /// <summary>Bonus olayi (bolum 3). Ayni anda tek bonus.</summary>
+    /// <summary>Bonus olayi. Ayni anda tek bonus.</summary>
     public enum BonusKind
     {
         None = 0,
@@ -151,7 +151,7 @@ namespace Bendrunner.Core.Chunks
             return zone <= 1 ? FirstZoneMaxTier : ChunkMeta.MaxTier;
         }
 
-        /// <summary>Engel turunun ilk gorundugu bolge (bolum 3 tablosu).</summary>
+        /// <summary>Engel turunun ilk gorundugu bolge.</summary>
         public static int UnlockZone(ObstacleKind kind)
         {
             switch (kind)
@@ -298,7 +298,7 @@ namespace Bendrunner.Core.Chunks
     }
 
     /// <summary>
-    /// Tohumlu olay dagitici (bolum 3 bonus tablosu + bolum 7 hediye). Her parca icin sirayla Next cagrilir;
+    /// Tohumlu olay dagitici (bonus tablosu + hediye). Her parca icin sirayla Next cagrilir;
     /// her cagri ayni sayida rastgele sayi ceker (ayni tohum = ayni olaylar).
     /// "En cok N parcada bir": ayni turun iki baslangici arasinda, bonus parcalari haric en az N normal parca.
     /// Kurallar: ilk 300 m bonus yok; ayni anda tek bonus (iki bonus arasinda en az bir normal parca); bolge basindaki ilk 2 parcada bonus baslamaz;

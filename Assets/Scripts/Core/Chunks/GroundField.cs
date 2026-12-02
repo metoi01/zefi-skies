@@ -71,7 +71,7 @@ namespace Bendrunner.Core.Chunks
     }
 
     /// <summary>
-    /// Analitik yer yuksekligi (bolum 1B; fizik collider'i degil, determinist, WebGL'de fizik sorgusu yok).
+    /// Analitik yer yuksekligi (fizik collider'i degil, determinist, WebGL'de fizik sorgusu yok).
     /// HeightAt(x, z) = govdesi x'in altinda olan (|x - seritX| &lt;= 1,7) guvertelerin profil yuksekliklerinin en
     /// buyugu; hicbiri yoksa 0 (sahne tabani). Kaynak: etkin parcalarin ChunkMeta.Decks listesi (AddChunk ile, dunya
     /// z'sinde). Ayirma: listeler kapasiteye ulasinca buyur; Clear + AddChunk dongusu kare basina ayirmaz.

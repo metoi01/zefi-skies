@@ -10,7 +10,7 @@ namespace Bendrunner.World
     /// Engel nesneleri (ilkellerden, koseye renkli; MaterialPropertyBlock yok). Yerel koken: serit ortasi, yol yuzeyi
     /// (y = 0), engelin on yuzu (z = 0); engel +z yonunde derinligi kadar uzanir. Collider'lar trigger ve tasarim
     /// olculeriyle birebir. High/SwingBar direkleri collider'siz.
-    /// Biyom derisi (bolum 1): Block/Low/High her biyomda ayri BICIM, renk lavanta ailesi + biyomun ThemeData alanlari
+    /// Biyom derisi: Block/Low/High her biyomda ayri BICIM, renk lavanta ailesi + biyomun ThemeData alanlari
     /// (+-%8 ton; yeni hex yok). Yeni turler her biyomda o biyomun tonlariyla kurulur (dongude kaliplar karisik gelir).
     /// Malzeme: oynanis nesneleri konturlu (WorldMaterials.Outlined); yol parcasi gibi duranlar (Gap, BoostPad, ray)
     /// kontursuz tek pas (DecorFactory.WorldDecorMaterial = Bendrunner/PixelToonPlain). Mesh'ler paylasilir (onbellek).

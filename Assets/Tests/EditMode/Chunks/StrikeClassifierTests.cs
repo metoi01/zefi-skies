@@ -4,7 +4,7 @@ using NUnit.Framework;
 namespace Bendrunner.Tests.Chunks
 {
     /// <summary>
-    /// Bolum 3B carpisma siniflandirma tablosu, satir satir. Kutu: zMin 10, merkez x 0, yarim genislik 1,7
+    /// Carpisma siniflandirma tablosu, satir satir. Kutu: zMin 10, merkez x 0, yarim genislik 1,7
     /// (Block 3,4 m); oyuncu yaricapi 0,5.
     /// Kirilma: siniflandirici hep Crash donerse Stumble/Absorbed testleri; hep Stumble donerse Crash testi kirmizi.
     /// </summary>

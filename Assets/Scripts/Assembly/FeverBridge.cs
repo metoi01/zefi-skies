@@ -9,7 +9,7 @@ namespace Bendrunner.Wiring
     /// <summary>
     /// RunSession.FeverActive -> CloudField / BendController / SkyController Fever01 (hedef 0/1; her biri
     /// kendi SoftSlowHeavy yayiyla yumusatir, burada zamanlama yok). Fever kenarlarinda ses (baslangic/bitis kenar yoklamasiyla, seviye atlama FeverEvents.FeverLevelUp ile).
-    /// Coin alimi Fever'dayken orta bulut katmanina "nefes" durtusu verir (sanat yonu 5.1).
+    /// Coin alimi Fever'dayken orta bulut katmanina "nefes" durtusu verir.
     /// Fever yalniz kosu surerken (Playing) gorunur; oyun sonunda tonlar geri doner.
     /// </summary>
     public sealed class FeverBridge : MonoBehaviour

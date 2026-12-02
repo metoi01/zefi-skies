@@ -1,7 +1,7 @@
 namespace Bendrunner.Sky
 {
     /// <summary>
-    /// Bir bulut katmaninin sekil secici. Kural (sanat yonu 5.1): son 2 sekil yeniden secilmez;
+    /// Bir bulut katmaninin sekil secici. Kural: son 2 sekil yeniden secilmez;
     /// dolayisiyla ayni sekil art arda gelmez. Havuz 3'ten kucukse yalniz mumkun olan kadar dislar.
     /// </summary>
     public sealed class ShapePicker

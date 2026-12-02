@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Bendrunner.Sky
 {
     /// <summary>
-    /// Gokyuzu bantlari (sanat yonu bolum 3 ve 5.1): SkyTop -> SkyMid -> Horizon arasi 7 duz bant,
+    /// Gokyuzu bantlari: SkyTop -> SkyMid -> Horizon arasi 7 duz bant,
     /// bantlar arasi 4x4 Bayer dither. Gradyan DEGIL, ayri renkli bantlar. Fever'da FeverSkyTop /
     /// FeverHorizon'a kayar. Saf kisim: Unity nesnesi gerektirmez.
     /// </summary>

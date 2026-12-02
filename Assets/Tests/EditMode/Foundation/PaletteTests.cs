@@ -9,7 +9,7 @@ namespace Bendrunner.Tests.Foundation
 {
     public class PaletteTests
     {
-        // Beklenen degerler sanat yonu belgesi bolum 3'ten, hex'ten bagimsiz olarak RGB yazildi.
+        // Beklenen degerler tasarim paletinden, hex'ten bagimsiz olarak RGB yazildi.
         private static readonly object[][] Table =
         {
             new object[] { "Ink", 43, 35, 64 },

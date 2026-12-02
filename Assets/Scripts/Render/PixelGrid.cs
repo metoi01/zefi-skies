@@ -13,7 +13,7 @@ namespace Bendrunner.Render
     }
 
     /// <summary>
-    /// Saf piksel izgarasi hesabi (sanat yonu belgesi bolum 2). Olcek her zaman tamsayi:
+    /// Saf piksel izgarasi hesabi. Olcek her zaman tamsayi:
     /// s = max(1, round(cerceveY / hedef)). Cerceve dikey 9:16'dan genis ekranda ortalanmis
     /// 9:16 dikdortgendir; daha dar (uzun telefon) ekranda tum ekrandir. Ic boyut cift sayidir.
     /// </summary>

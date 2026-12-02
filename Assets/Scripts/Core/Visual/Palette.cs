@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Bendrunner.Core.Visual
 {
     /// <summary>
-    /// Bendrunner pastel paleti (sanat yonu belgesi, bolum 3). Renkler tek yerden gelir;
+    /// Bendrunner pastel paleti. Renkler tek yerden gelir;
     /// kodda baska yerde hex yazilmaz.
     /// </summary>
     public static class Palette

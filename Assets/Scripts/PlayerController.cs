@@ -48,7 +48,7 @@ public class PlayerController : MonoBehaviour
     public float groundY = PlayerTuning.GroundY;
 
     /// <summary>
-    /// Yer yuksekligi alani (vagon guverteleri, bolum 1B; WorldStreamer besler). null: zemin hep groundY (eski davranis
+    /// Yer yuksekligi alani (vagon guverteleri; WorldStreamer besler). null: zemin hep groundY (eski davranis
     /// birebir). Doluysa her kare zemin = groundY + Ground.HeightAt(x, zSonra); fizik collider'i yok, analitik.
     /// </summary>
     public GroundField Ground;
@@ -504,7 +504,7 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // ---- Yer yuksekligi (vagon, bolum 1B) ----
+    // ---- Yer yuksekligi (vagon) ----
 
     // Bu karenin zemini (hareketten sonraki x, z'de). Kare hizindan bagimsiz giris kurali: yeni x'te, ONCEKI z'deki
     // yuzey ayaktan en cok DeckEntryTolerance yukaridaysa zemin olur (ayni seritte rampa: onceki z'deki yuzey = ayak;
@@ -521,7 +521,7 @@ public class PlayerController : MonoBehaviour
     /// <summary>Govdenin bir guverte kolonuna degdigi yanal uzaklik (m): yari genislik 1,7 + yaricap 0,5.</summary>
     private const float SideReach = PassabilityTuning.DeckHalfWidth + PlayerTuning.Radius;
 
-    // Yandan giris (bolum 1B; tek mekanizma, tetikleyici degil): govde merkezi bir guverte/rampa kolonuna SideReach (2,2 m) icine
+    // Yandan giris (tek mekanizma, tetikleyici degil): govde merkezi bir guverte/rampa kolonuna SideReach (2,2 m) icine
     // girdigi an karar verilir. Yuzey, merkezin 2,2 cizgisini GECTIGI z'de olculur (onceki ve yeni x arasinda dogrusal ara deger:
     // kare hizindan bagimsiz). Kabul: yuzey ayaktan en cok DeckEntryTolerance yukarida (rampa ayagi) ya da ayak guverte ustu hizasinda
     // (StrikeClassifier yuzey temasi: ayak >= ust - 0,1; guverteye iner). Red: govde kolon kenarinda tutulur (x kiskaci), ilk temas
@@ -831,7 +831,7 @@ public class PlayerController : MonoBehaviour
 
     /// <summary>
     /// Engel trigger'ina giris olculeri (StrikeClassifier girdisi). CollisionDetection ayni fizik mesajinda bunu
-    /// cagirip siniflandirir. Gokten dusen nesne (DropHazard) her zaman Drop turu sayilir (bolum 3B: hep Stumble).
+    /// cagirip siniflandirir. Gokten dusen nesne (DropHazard) her zaman Drop turu sayilir (hep Stumble).
     /// </summary>
     public ContactInfo BuildContact(Collider other)
     {

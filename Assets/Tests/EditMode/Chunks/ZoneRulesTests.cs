@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Bendrunner.Tests.Chunks
 {
     /// <summary>
-    /// Bolum 3 ilerleme tablosu ve bonus siklik tablosu (bolum 7 hediye/tehlike dahil), birebir.
+    /// Ilerleme tablosu ve bonus siklik tablosu (hediye/tehlike dahil), birebir.
     /// Kirilma: bolge/biyom eslemesi, acilis bolgeleri, araliklar ya da tavanlar degisirse ilgili test kirmizi olur.
     /// </summary>
     public class ZoneRulesTests

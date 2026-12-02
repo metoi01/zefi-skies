@@ -206,7 +206,7 @@ namespace Bendrunner.Tests.SkyDrop
                 Assert.Less(step, 1.2f, "birakirken konum atlamaz (kare basina hareket)");
                 Assert.AreEqual(1, rig.Dir.TelegraphCount, "birakma ile halka ayni anda");
                 // Birakinca yanal hiz korunur: bir saniye sonra hedef seridin (x = -4) otesine gecmis olur.
-                // GUNCELLENDI (2026-11-30): dis serit hedefinde tasiyici karsi kenardan (sagdan) girer, sola gecerek cikar.
+                // dis serit hedefinde tasiyici karsi kenardan (sagdan) girer, sola gecerek cikar.
                 rig.Run(12f, 60);
                 Assert.Less(carrier.Transform.position.x, -4f, "ucan hedefin ustunden gecerek devam eder");
             }
@@ -713,7 +713,7 @@ namespace Bendrunner.Tests.SkyDrop
                 Assert.AreEqual(2, peakDrops, "stres: iki yuva da doldu");
                 Assert.AreEqual(2, peakTel, "stres: iki halka da acildi");
                 Assert.GreaterOrEqual(peakFlyers, 1);
-                // GUNCELLENDI (2026-11-30): gorunur ucan artik calinmaz (isinlanma yok); her parcada 2 Drop +
+                // gorunur ucan artik calinmaz (isinlanma yok); her parcada 2 Drop +
                 // hediye olan bu strestte (normal sikligin cok ustu) hizli kosuda iki ucak hep yuklu ya da gorunur cikista kalir ve
                 // hediye tasiyicisiz DOGMAZ. Hediye yolu ya kullanildi ya da tasiyicisizlikten atlandi (ucaksiz hediye yok).
                 // Hediye ve Drop atlamasi AYRI sayaclarla (bulunan hata): hizli strestte hediye tasiyicisiz atlanir (sayaci > 0);
@@ -1264,7 +1264,7 @@ namespace Bendrunner.Tests.SkyDrop
             }
         }
 
-        // GUNCELLENDI (2026-11-30): tasiyici birakinca bosta dekora donmez, ayni derinlikte yana cikar; olcek 0,6 kalir
+        // tasiyici birakinca bosta dekora donmez, ayni derinlikte yana cikar; olcek 0,6 kalir
         // (eskiden birakinca 1'e buyurdu: yakindaki ucak birden buyuyordu). Kadraj icinde gec alinan tasiyici yayla belirir.
         [Test]
         public void Carrier_ScaleIsCarryScaleWhileCarrying_AndWhileExiting_AlsoInReducedMotion()

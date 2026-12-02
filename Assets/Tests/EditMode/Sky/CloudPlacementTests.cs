@@ -17,7 +17,7 @@ namespace Bendrunner.Tests.Sky
     /// </summary>
     public class CloudPlacementTests
     {
-        private const float Margin3D = 1.5f;       // m: bulut/kutu arasi en az bos aralik (spec)
+        private const float Margin3D = 1.5f;       // m: bulut/kutu arasi en az bos aralik (hedef)
         private const float ScreenMarginTan = 0.006f; // uretimdeki payin yarisi (yeniden dogrulama histerezisi)
         private const int Seeds = 4;
         private const int Samples = 60;
@@ -581,7 +581,7 @@ namespace Bendrunner.Tests.Sky
             int attempts = sim.RejectedCandidates - rejected0;
             double seconds = frames * Dt;
             double perCloudSecond = attempts / (double)CloudSim.MaxClouds / seconds;
-            double allowed = 24 / 0.2 * 1.1; // spec: bekleyen bulut basina 0,2 sn'de en cok 24 aday (uretim sabitlerinden bagimsiz)
+            double allowed = 24 / 0.2 * 1.1; // hedef: bekleyen bulut basina 0,2 sn'de en cok 24 aday (uretim sabitlerinden bagimsiz)
             Assert.LessOrEqual(perCloudSecond, allowed, "bekleyen bulut basina saniyede " + perCloudSecond + " aday (karede 24 olsaydi " + (24 * 60) + ")");
             Assert.Greater(attempts, 0, "yine de denenir");
         }

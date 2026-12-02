@@ -2,7 +2,7 @@ using System;
 
 namespace Bendrunner.Core.Chunks
 {
-    /// <summary>Carpisma sonucu (bolum 3B).</summary>
+    /// <summary>Carpisma sonucu.</summary>
     public enum StrikeResult
     {
         /// <summary>Game over.</summary>
@@ -46,7 +46,7 @@ namespace Bendrunner.Core.Chunks
     }
 
     /// <summary>
-    /// Saf carpisma siniflandirici (bolum 3B tablosu, sirasiyla):
+    /// Saf carpisma siniflandirici (sirasiyla):
     ///  1. Shield acik: her tur -&gt; Absorbed.
     ///  2. Gap dususu (y &lt; -0,3) -&gt; Stumble.
     ///  3. Drop (gokten; tur Drop ya da Telegraphed) -&gt; Stumble (her zaman).

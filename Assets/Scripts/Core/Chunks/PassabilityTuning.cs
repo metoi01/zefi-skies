@@ -69,7 +69,7 @@ namespace Bendrunner.Core.Chunks
         /// <summary>Tepki payi (sn): kaliplar arasi bosluk >= v x ReactSeconds; d_trig ve slalom kurallarinda.</summary>
         public const float ReactSeconds = 0.45f;
 
-        /// <summary>Sersemleme sonrasi hiz carpani (bolum 3B).</summary>
+        /// <summary>Sersemleme sonrasi hiz carpani.</summary>
         public const float StumbleSpeedFactor = 0.65f;
 
         /// <summary>BoostPad hiz carpani.</summary>
@@ -150,7 +150,7 @@ namespace Bendrunner.Core.Chunks
         public const float PhraseWindowStart = EdgeWindowMeters + ObstacleMarginMeters;
         public const float PhraseWindowEnd = DefaultChunkLength - EdgeWindowMeters - ObstacleMarginMeters;
 
-        // ---- Carpisma siniflandirmasi (bolum 3B, StrikeClassifier) ----
+        // ---- Carpisma siniflandirmasi (StrikeClassifier) ----
 
         /// <summary>Onden giris toleransi (m): prevPos.z + r &lt;= box.zMin + FrontEntryTolerance -&gt; onden girdi.</summary>
         public const float FrontEntryTolerance = 0.05f;

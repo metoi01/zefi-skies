@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Bendrunner.Tests.World
 {
     /// <summary>
-    /// Bolge 1 (Sabah) engel derileri yenilendi (2026-12-01, kullanici: "oyunun basindaki engeller kotu duz blok"):
+    /// Bolge 1 (Sabah) engel derileri yenilendi (duz bloklar yerine karakterli bicimler):
     /// Block = lokum yigini, Low = marshmallow ayakli seker cubugu cit, High = seker direkli bulut perde.
     /// Kanit: collider olculeri ESKISIYLE birebir (oynanis/gecilebilirlik ayni), kose butcesi eski mesh'in 1,5 kati,
     /// tek renderer + tek pasli kabuk malzemesi (draw call artisi yok), durus canliligi yalniz gorsel cocukta
@@ -390,7 +390,7 @@ namespace Bendrunner.Tests.World
             return h;
         }
 
-        // main 73427fe'de olculdu (ayni Fingerprint fonksiyonu): Sabah Block/Low/High
+        // Eski derilerde olculdu (ayni Fingerprint fonksiyonu): Sabah Block/Low/High
         // DISINDAKI her tur x biyom mesh'i birebir ayni kalmali (kose sayisi + icerik karmasi).
         private static readonly (string kind, int biome, int vertices, uint hash)[] MainMeshes =
         {

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Bendrunner.Core.Chunks
 {
     /// <summary>
-    /// Kalip havuzu (bolum 4): ortak 12 kalip (Block/Low/High, tum biyomlar) + biyom basina 6-8 kalip
+    /// Kalip havuzu: ortak 12 kalip (Block/Low/High, tum biyomlar) + biyom basina 6-8 kalip
     /// (yeni mekanikler) + biyom basina ogretici kaliplar (bolge basinda, tek eleman). Varyantlar ayna ve
     /// +-1 serit kaydirma ile turetilir (sinir disina cikan elenir, ayni imzali varyant tek kalir).
     /// Standart kalip Z'leri kalip basina gore (PatternComposer [5, 14] penceresine yerlestirir);

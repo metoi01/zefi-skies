@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Bendrunner.Core.Chunks
 {
     /// <summary>
-    /// Kalip + kural ile parca uretici (bolum 4). System.Random(seed): ayni tohum + ayni cagri dizisi = ayni dunya.
+    /// Kalip + kural ile parca uretici. System.Random(seed): ayni tohum + ayni cagri dizisi = ayni dunya.
     ///  - Standart parca 19 m: [5, 14] penceresine 1-2 kalip; iki kalip arasi &gt;= v_max x ReactSeconds.
     ///  - Set-piece: kalip parcanin tamamidir; uzunluk 38 ya da 57 m (kalip ve hava pencereleri sigmali);
     ///    bolge basina set-piece metre butcesi ZoneRules.SetPieceBudgetMeters (ogreticiler dahil); set-piece bolge

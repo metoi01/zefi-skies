@@ -279,7 +279,7 @@ namespace Bendrunner.Tests.Theme
         [Test]
         public void BandHues_AreFarFromSage_PerTheme()
         {
-            // Adacayi (#7FB48F, sanat yonu Accent) orani <= %6: bant tonlari adacayindan CIE76 >= 20 (uretim sabiti okunmaz).
+            // Adacayi (#7FB48F, Palette.Accent) orani <= %6: bant tonlari adacayindan CIE76 >= 20 (uretim sabiti okunmaz).
             Color32 sage = new Color32(0x7F, 0xB4, 0x8F, 255);
             var hues = new Color32[RoadTint.HueCount];
             for (int t = 0; t < ThemeData.Count; t++)

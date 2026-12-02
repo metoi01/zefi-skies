@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Bendrunner.Tests.Chunks
 {
     /// <summary>
-    /// Bolum 2 veri modeli ve gecilebilirlik kurallari (yeni engel turleri). Her test, kural kaldirilinca ya da
+    /// Dunya cesitliligi veri modeli ve gecilebilirlik kurallari (yeni engel turleri). Her test, kural kaldirilinca ya da
     /// sabit degisince kirmizi olacak bir karsi ornek icerir (aciklama: "Kirilma").
     /// </summary>
     public class WorldVarietyRulesTests

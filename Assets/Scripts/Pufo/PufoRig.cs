@@ -14,7 +14,7 @@ namespace Bendrunner.Pufo
     public enum PufoSlidePhase { None, Tuck, Roll, Hold, Dive }
 
     /// <summary>
-    /// Pufo (sanat yonu bolum 4): Unity ilkellerinden kodla kurulur, rig/animasyon dosyasi yok.
+    /// Pufo: Unity ilkellerinden kodla kurulur, rig/animasyon dosyasi yok.
     /// Hareket yaylardan cikar (Core.Motion.Spring): sure/ease yok, zaman yalnizca dt ile yaylara girer.
     ///
     /// Model: govde "jole" yayi (kutle 0,45, sertlik 150, sonumleme 10: ~2,9 Hz, zeta 0,61, %9 asma)
@@ -42,7 +42,7 @@ namespace Bendrunner.Pufo
         private const float FootRestY = 0.075f;
         private const float FootRestZ = 0.10f;
 
-        // --- Poz hedefleri (bolum 4 tablosu) ---
+        // --- Poz hedefleri ---
         private const float JumpStretch = 0.25f;
         private const float HitSquash = -0.5f;
         private const float StepDepth = 0.05f;       // kosu adimi: s ~ -0,05
@@ -1421,7 +1421,7 @@ namespace Bendrunner.Pufo
             ApplyShadow(pm);
         }
 
-        // Blob golge: zemine yapisik, yukseldikce kuculur (referans bolum 2).
+        // Blob golge: zemine yapisik, yukseldikce kuculur.
         private void ApplyShadow(float puffScale)
         {
             if (_shadow == null) return;
@@ -1440,7 +1440,7 @@ namespace Bendrunner.Pufo
 
         // ------------------------------------------------------------------ Kurulum
 
-        /// <summary>Bolum 4 tablosundaki parcalari ilkellerle kurar (tek sefer; collider yok).</summary>
+        /// <summary>Poz tablosundaki parcalari ilkellerle kurar (tek sefer; collider yok).</summary>
         public void Build()
         {
             if (_built) return;

@@ -1,8 +1,8 @@
 namespace Bendrunner.Core.Score
 {
     /// <summary>
-    /// Skor cekirdeginin TUM sayilari burada. Degerler oneridir; yapimci ayarlar
-    /// (tasarim belgesi bolum 9). Baska hicbir dosyada sihirli sayi yok.
+    /// Skor cekirdeginin TUM sayilari burada. Degerler oneridir; ayarlanabilir.
+    /// Baska hicbir dosyada sihirli sayi yok.
     /// </summary>
     public static class ScoreTuning
     {

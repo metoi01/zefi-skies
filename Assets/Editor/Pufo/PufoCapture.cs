@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Bendrunner.EditorTools
 {
     /// <summary>
-    /// Pufo yakalama araci: kodla kurulan bos sahnede Pufo'yu bolum 4 pozlarinda 180x320 kucuk RT'ye cizer,
+    /// Pufo yakalama araci: kodla kurulan bos sahnede Pufo'yu tasarlanan pozlarda 180x320 kucuk RT'ye cizer,
     /// 6x buyutup (en yakin komsu) Logs/captures/pj/*.png yazar (yatis, takla, yuvarlanma, sevinc donusu, carpma, puf, bakis dahil). Komut:
     /// Unity.exe -batchmode -projectPath ... -executeMethod Bendrunner.EditorTools.PufoCapture.Run -quit
     /// (GRAFIKLI: -nographics YOK).

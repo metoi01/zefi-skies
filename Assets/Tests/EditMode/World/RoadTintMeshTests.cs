@@ -95,7 +95,7 @@ namespace Bendrunner.Tests.World
             }
         }
 
-        // Olculen eski degerler (2026-12-01, main 73427fe): kose duzeni 4 oznitelik, 19 m faz 0 kose sayilari.
+        // Olculen eski degerler (eski kose duzeni): kose duzeni 4 oznitelik, 19 m faz 0 kose sayilari.
         private static readonly int[] BaselineVertices19 = { 452, 542, 478, 452, 456 };
 
         [Test]

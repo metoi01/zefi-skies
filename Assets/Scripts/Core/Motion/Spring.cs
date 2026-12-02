@@ -110,7 +110,7 @@ namespace Bendrunner.Core.Motion
         }
     }
 
-    /// <summary>Sanat yonu belgesi bolum 4-6 adli yay on ayarlari.</summary>
+    /// <summary>Adli yay on ayarlari.</summary>
     public enum SpringPreset
     {
         JellyBody,

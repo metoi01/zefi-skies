@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Bendrunner.UI
 {
     /// <summary>
-    /// Kodla cizilen 12x12 piksel ikonlar (sanat yonu bolum 5 guclendirici tablosu) ve halka.
+    /// Kodla cizilen 12x12 piksel ikonlar ve halka.
     /// Texture2D'ler FilterMode.Point; renkler yalniz Palette'ten.
     /// </summary>
     public static class PixelIcons

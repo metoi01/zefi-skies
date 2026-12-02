@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Bendrunner.Render
 {
     /// <summary>
-    /// Yol kivrimi ayarlari (sanat yonu belgesi bolum 5, "Bend kurali").
+    /// Yol kivrimi ayarlari ("Bend kurali").
     /// Degerler kirpma uzayi katsayisidir: ofset = katsayi x uzaklik^2 (CurvedCode.cginc).
     /// Ekranda NDC kaymasi yaklasik katsayi x uzaklik; 60 birim uzakta 0,004 -> 0,24 NDC.
     /// </summary>

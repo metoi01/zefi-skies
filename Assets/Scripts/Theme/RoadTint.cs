@@ -191,7 +191,7 @@ namespace Bendrunner.Theme
                     {
                         Color32 c = Solve(road, Field(t, f), LightLift[j]);
                         if (ThemeRules.DeltaE(c, road) < MinFromRoad) continue;
-                        if (ThemeRules.DeltaE(c, Palette.Accent) < MinFromSage) continue; // adacayi orani (tasarim turu 2: Sabah nane bandi)
+                        if (ThemeRules.DeltaE(c, Palette.Accent) < MinFromSage) continue; // adacayi orani (Sabah nane bandi)
                         bool dup = false;
                         for (int k = 0; k < cand.Count && !dup; k++) dup = cand[k].r == c.r && cand[k].g == c.g && cand[k].b == c.b;
                         if (dup) continue;

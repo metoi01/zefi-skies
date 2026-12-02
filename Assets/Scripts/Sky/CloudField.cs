@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Bendrunner.Sky
 {
     /// <summary>
-    /// Pamuk-seker bulut alani (sanat yonu 5.1): en cok 22 billboard quad (uzak 4, orta 6, yakin 12),
+    /// Pamuk-seker bulut alani: en cok 22 billboard quad (uzak 4, orta 6, yakin 12),
     /// tek atlas, tek malzeme, havuzdan yeniden kullanim. Konumlar <see cref="Follow"/> cevresinde, yolculuk
     /// yonu +Z kabul edilir (derinlik = ileri, x = yana, y = yukari).
     ///
@@ -34,7 +34,7 @@ namespace Bendrunner.Sky
         /// <summary>Katman paralaks carpanlari: oyun hizinin kesri olarak bulut ilerlemesi.</summary>
         public static readonly float[] Parallax = CloudSim.Parallax;
 
-        /// <summary>uzama = StretchPerSpeedRatio x hiz orani (sanat yonu 5.1).</summary>
+        /// <summary>uzama = StretchPerSpeedRatio x hiz orani.</summary>
         public const float StretchPerSpeedRatio = 0.4f;
 
         /// <summary>Puff'in orta katman ilk hiz dürtüsü (olcek kesri/sn): tepe ~%8 kabarma, AiryLoose ile birkac kez soner.</summary>

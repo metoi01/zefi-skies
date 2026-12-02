@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Bendrunner.Vfx
 {
-    /// <summary>Saf basamak -> gorunum eslemesi (sanat yonu 6: art arda coin'de parilti her basamakta buyur).</summary>
+    /// <summary>Saf basamak -> gorunum eslemesi (art arda coin'de parilti her basamakta buyur).</summary>
     public static class CoinSparkleLogic
     {
         public const int Steps = CoinPitchRamp.Steps; // 5

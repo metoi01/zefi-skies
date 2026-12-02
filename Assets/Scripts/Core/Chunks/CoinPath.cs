@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Bendrunner.Core.Chunks
 {
     /// <summary>
-    /// Coin izi (bolum 4 "coin = guvenli yol ipucu"; saf C#, determinist). Izgara cozucusunun buldugu gecilebilir yol
+    /// Coin izi ("coin = guvenli yol ipucu"; saf C#, determinist). Izgara cozucusunun buldugu gecilebilir yol
     /// (PassabilityRules.TryFindPath) boyunca SpacingMeters arayla coin:
     ///  - yolun seritte kaldigi yerde o seritte; serit degisimi sirasinda coin yok;
     ///  - ziplama eylemi (Low, Gap, SwingBar-Low) ustunde ve firlatma (SpringPad, Ramp) sonrasinda havada kavis:

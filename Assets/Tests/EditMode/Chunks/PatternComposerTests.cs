@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Bendrunner.Tests.Chunks
 {
     /// <summary>
-    /// Bolum 4 kalip + kural sistemi. Ana olcum (fuzz): 1000 tohum x 5 biyom x hiz {7,8; 12; 16; 20; 24}
+    /// Kalip + kural sistemi. Ana olcum (fuzz): 1000 tohum x 5 biyom x hiz {7,8; 12; 16; 20; 24}
     /// x 80 parca: her ardisik cift tum kanit hizlarinda (ProofSpeeds) IsPairPassable, hava penceresi ihlali 0, EmptyChunk'a dusus
     /// &lt;= %0,5, biyomda tek kalibin payi &lt;= %20, art arda ayni kalip yok. Biyom basina bir test vakasi (sure bolunur).
     /// </summary>

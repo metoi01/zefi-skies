@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Bendrunner.Wiring
 {
     /// <summary>
-    /// Bulutlari yolla ayni egrilmeye sokar (sanat yonu 5.1: yakin katman tam, orta yarim, uzak yok).
+    /// Bulutlari yolla ayni egrilmeye sokar (yakin katman tam, orta yarim, uzak yok).
     /// CurvedCode.cginc kirpma uzayinda y -= k x d^2, x += kx x d^2 uygular; bolmeden sonra bu, d derinligindeki
     /// bir nokta icin goruntu uzayinda dy = k x d^2 x tan(fov/2), dx = kx x d^2 x tan(fov/2) x en-boy kaymasina
     /// esittir. Bulut quad'lari (Sprites/Default) bu kaymayi CPU'da, CloudField konumlari yazdiktan SONRA alir

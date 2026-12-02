@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Bendrunner.Sky
 {
     /// <summary>
-    /// 256x256 bulut atlasini KODLA uretir (sanat yonu 5.1). 8 sekil, 2 sutun x 4 satir, hucre 128x64.
+    /// 256x256 bulut atlasini KODLA uretir. 8 sekil, 2 sutun x 4 satir, hucre 128x64.
     /// Siluet yuvarlak loblarin birlesimi, altta duz taban; 4 tonlu kademe (isik / taban / orta / golge),
     /// tonlar arasi 4x4 Bayer dither, KONTUR YOK. Ayni tohum ayni atlas.
     /// Saf kisim (ton haritasi) Unity nesnesi gerektirmez; dokuya cevirme ayri.

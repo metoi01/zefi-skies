@@ -182,7 +182,7 @@ namespace Bendrunner.Tests.SkyDrop
             float zg = zb + 4.6f;
             Dir.OnChunkSpawned(DropChunk(biome, 0), za - 5f);
             Dir.OnChunkSpawned(DropChunk(biome, 2), zb - 5f);
-            // GUNCELLENDI (2026-11-30): iki Drop'un tasiyicilari iki ucani tutar ve gorunur ucan artik calinmaz; ucuncu bir
+            // iki Drop'un tasiyicilari iki ucani tutar ve gorunur ucan artik calinmaz; ucuncu bir
             // tasiyici (hediye) bu sikistirilmis senaryoda olamaz. Draw call olcumu icin hediye kutusu dogrudan acilir (gorunum ayni).
             bool giftOpened = false;
             for (int i = 0; i < 900; i++)

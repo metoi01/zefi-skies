@@ -20,7 +20,7 @@ namespace Bendrunner.Vfx
         public static bool IsAmbient(int tag) { return tag == Dust || tag == SpeedLine || tag == Fever; }
     }
 
-    /// <summary>Tek yerde toplanan saf hesaplar (sanat yonu bolum 2: ic piksel dili).</summary>
+    /// <summary>Tek yerde toplanan saf hesaplar (ic piksel dili).</summary>
     public static class VfxMath
     {
         /// <summary>RT yoksa (editor, test) varsayilan ic yukseklik (PixelGrid.DefaultInternalHeight).</summary>
