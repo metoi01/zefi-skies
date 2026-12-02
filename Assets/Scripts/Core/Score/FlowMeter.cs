@@ -1,0 +1,169 @@
+using System;
+
+namespace Bendrunner.Core.Score
+{
+    /// <summary>Bir coin'in Flow/Fever'e etkisi (FlowMeter.AddCoin donusu).</summary>
+    public enum FlowCoinResult
+    {
+        None = 0,
+        /// <summary>Gosterge doldu: Fever seviye 1 basladi.</summary>
+        FeverStarted = 1,
+        /// <summary>Fever'da gosterge yeniden doldu: seviye +1, bitis +FeverLevelUpExtendSeconds (tavana dek).</summary>
+        LevelUp = 2,
+        /// <summary>Seviye 3'te gosterge yeniden doldu: bitis uzar (tavana dek), sabit bonus (seviye ayni).</summary>
+        MaxLevelRefill = 3
+    }
+
+    /// <summary>
+    /// Flow gostergesi ve Fever. Zaman DISARIDAN verilir (saniye cinsinden, tek
+    /// monoton saat; ornegin Time.time). Time sinifina dokunmaz.
+    /// Sira onerisi her karede: flow.Tick(now) sonra RunScore.Tick(dt, speed).
+    ///
+    /// Gosterge: Capacity coin ile dolar (kademeli: ilk Fever FlowCapacityCoins, her Fever'dan sonra +FlowCapacityStepCoins,
+    /// en cok FlowCapacityMaxCoins; Reset'te ilk degere doner). Iki coin arasi CoinStreakGapSeconds'i asarsa seri kopar ve gosterge
+    /// FlowStreakBreakKeep oranina iner; kopus basina tek sefer (bugun 1,0: gosterge korunur, sessizlikte erimez).
+    /// Fever: gosterge dolunca seviye 1, FeverDurationSeconds. Fever surerken coin'ler yeniden dolum gostergesini
+    /// (Refill01, FeverRefillCoins ust uste coin; seri koparsa sifir) doldurur; dolunca seviye +1 (en cok FeverMaxLevel),
+    /// bitis +FeverLevelUpExtendSeconds; seviye 3'te dolarsa ayni uzama + MaxLevelRefill (bonusu RunScore verir).
+    /// Bir Fever toplamda FeverMaxTotalSeconds'i gecemez. Fever bitince seviye 0, gostergeler 0 ve FlowCooldownSeconds
+    /// boyunca Flow kilitli (coin gostergeyi doldurmaz).
+    /// </summary>
+    public sealed class FlowMeter
+    {
+        private int _coins;
+        private double _lastCoinTime;
+        private bool _fever;
+        private int _level;
+        private int _refill;
+        private double _feverStart;
+        private double _feverEnd;
+        private double _cooldownUntil = double.NegativeInfinity;
+        private double _now;
+        private int _feversThisRun;
+        // Bu seri kopusunun indirimi uygulandi (yeni coin gelince sifirlanir). FlowStreakBreakKeep 1,0 iken dal ve bayrak
+        // ETKISIZ (tasarim geregi: erime yok); oran ileride dusurulurse indirim kopus basina tek sefer olsun diye durur.
+        private bool _breakApplied;
+
+        /// <summary>0..1. Fever sirasinda 1 (dolu) kalir; Fever bitince ve bekleme boyunca 0.</summary>
+        public float Fill01 => _fever ? 1f : (float)_coins / Capacity;
+
+        /// <summary>Bu kosuda biten/baslayan Fever sayisina gore gostergenin kapasitesi (100, 110, 115 ...).</summary>
+        public int Capacity => Math.Min(ScoreTuning.FlowCapacityCoins + ScoreTuning.FlowCapacityStepCoins * _feversThisRun,
+            ScoreTuning.FlowCapacityMaxCoins);
+
+        /// <summary>Bu kosuda baslayan Fever sayisi (Reset ile sifirlanir).</summary>
+        public int FeversThisRun => _feversThisRun;
+
+        public bool FeverActive => _fever;
+
+        /// <summary>Fever seviyesi: Fever yoksa 0, varsa 1..FeverMaxLevel.</summary>
+        public int Level => _fever ? _level : 0;
+
+        /// <summary>Fever'da sonraki seviyeye ilerleme 0..1 (Fever yoksa 0).</summary>
+        public float Refill01 => _fever ? Math.Min(1f, (float)_refill / ScoreTuning.FeverRefillCoins) : 0f;
+
+        /// <summary>Fever'dan kalan saniye (son gorulen "now"a gore); Fever yoksa 0.</summary>
+        public double FeverRemaining => _fever ? Math.Max(0.0, _feverEnd - _now) : 0.0;
+
+        /// <summary>Fever sonrasi Flow kilidi suruyor mu (son gorulen "now"a gore).</summary>
+        public bool CoolingDown => !_fever && _now < _cooldownUntil;
+
+        /// <summary>Zamani ilerletir: Fever bitisini ve seri kopmasini izler.</summary>
+        public void Tick(double now)
+        {
+            _now = now;
+            if (_fever)
+            {
+                if (now >= _feverEnd)
+                {
+                    // Fever bitti: gosterge sifirdan baslar, eski seri ve seviye tasinmaz; Flow kilidi baslar.
+                    _fever = false;
+                    _level = 0;
+                    _refill = 0;
+                    _coins = 0;
+                    _cooldownUntil = _feverEnd + ScoreTuning.FlowCooldownSeconds;
+                }
+                else if (_refill > 0 && now - _lastCoinTime > ScoreTuning.CoinStreakGapSeconds)
+                {
+                    _refill = 0; // Fever'da seri koparsa yeniden dolum sifirlanir (Fever surer)
+                }
+                return;
+            }
+            if (_coins > 0 && !_breakApplied && now - _lastCoinTime > ScoreTuning.CoinStreakGapSeconds)
+            {
+                // Seri koptu: kopus basina TEK SEFER FlowStreakBreakKeep (ayar: periyodik erime yok, gosterge korunur).
+                _coins = (int)(_coins * ScoreTuning.FlowStreakBreakKeep);
+                _breakApplied = true;
+            }
+        }
+
+        /// <summary>Coin alindi. Seri bosluk icindeyse dolar; kilitliyken (Fever sonrasi bekleme) etkisiz.</summary>
+        public FlowCoinResult AddCoin(double now)
+        {
+            Tick(now);
+            if (_fever)
+            {
+                _refill++;
+                _lastCoinTime = now;
+                if (_refill < ScoreTuning.FeverRefillCoins) return FlowCoinResult.None;
+                _refill = 0;
+                // "boost katlandi": bitis uzar, toplam sure tavanini asmaz
+                _feverEnd = Math.Min(_feverEnd + ScoreTuning.FeverLevelUpExtendSeconds,
+                    _feverStart + ScoreTuning.FeverMaxTotalSeconds);
+                if (_level < ScoreTuning.FeverMaxLevel)
+                {
+                    _level++;
+                    return FlowCoinResult.LevelUp;
+                }
+                return FlowCoinResult.MaxLevelRefill;
+            }
+            if (now < _cooldownUntil) return FlowCoinResult.None; // Fever sonrasi bekleme: dolum yok
+            _coins++;
+            _breakApplied = false;
+            _lastCoinTime = now;
+            if (_coins >= Capacity)
+            {
+                _fever = true;
+                _level = 1;
+                _refill = 0;
+                _feverStart = now;
+                _feversThisRun++; // sonraki gosterge daha buyuk (kademeli kapasite)
+                _feverEnd = now + Math.Min(ScoreTuning.FeverDurationSeconds, ScoreTuning.FeverMaxTotalSeconds);
+                return FlowCoinResult.FeverStarted;
+            }
+            return FlowCoinResult.None;
+        }
+
+        /// <summary>Olumde / yeniden baslamada her seyi sifirlar (Fever ve bekleme dahil).</summary>
+        public void Reset()
+        {
+            _coins = 0;
+            _lastCoinTime = 0;
+            _fever = false;
+            _level = 0;
+            _refill = 0;
+            _feverStart = 0;
+            _feverEnd = 0;
+            _cooldownUntil = double.NegativeInfinity;
+            _now = 0;
+            _feversThisRun = 0;
+            _breakApplied = false;
+        }
+
+        /// <summary>
+        /// Gostergeyi keepFraction oranina indirir (sersemleme cezasi); kademeli kapasite, Fever ve bekleme degismez.
+        /// Seri saati "now"a tazelenir. Fever sirasinda etkisiz. Indirilen coin sayisi (once - sonra) doner.
+        /// </summary>
+        public int Drain(double now, double keepFraction)
+        {
+            Tick(now);
+            if (_fever || _coins <= 0) return 0;
+            int keep = (int)Math.Floor(_coins * keepFraction + 1e-4);
+            if (keep >= _coins) return 0;
+            int lost = _coins - keep;
+            _coins = keep;
+            _lastCoinTime = now;
+            return lost;
+        }
+    }
+}

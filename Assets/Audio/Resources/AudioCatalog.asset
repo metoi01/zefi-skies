@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d85d1342c92ab54faed3bb9361b5cc4, type: 3}
+  m_Name: AudioCatalog
+  m_EditorClassIdentifier: Bendrunner.Runtime::Bendrunner.Audio.AudioCatalog
+  coin: {fileID: 0}
+  gameOver: {fileID: 0}
+  feverStart: {fileID: 0}
+  feverEnd: {fileID: 0}
+  newRecord: {fileID: 0}
+  whoosh: {fileID: 0}
+  powerUp: {fileID: 0}
+  jump: {fileID: 0}
+  click: {fileID: 0}
+  music: {fileID: 8300000, guid: 3e01e26c045644a45a67c0fd7b10cffe, type: 3}

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <meta name="theme-color" content="#C9DDF6">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <meta name="application-name" content="Zefi Skies">
+    <meta name="apple-mobile-web-app-title" content="Zefi Skies">
+    <meta name="description" content="Zefi Skies: a pastel endless runner.">
+    <meta property="og:title" content="Zefi Skies">
+    <style>
+      html, body {
+        margin: 0; padding: 0; width: 100%; height: 100%;
+        overflow: hidden; background: #C9DDF6;
+        touch-action: none; user-select: none; -webkit-user-select: none;
+        -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+        overscroll-behavior: none;
+      }
+      /* Tuval tum gorunur alani doldurur (dvw/dvh: mobil adres cubugu; eski tarayicida vw/vh). */
+      #unity-canvas {
+        position: fixed; left: 0; top: 0; display: block;
+        width: 100vw; height: 100vh; width: 100dvw; height: 100dvh;
+        background: #C9DDF6; outline: none; touch-action: none;
+      }
+      #br-loader {
+        position: fixed; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 12px;
+        font: 600 16px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        color: #2B2340; background: #C9DDF6;
+      }
+      #br-loader[hidden] { display: none; }
+      #br-name { font-size: 24px; font-weight: 700; letter-spacing: 0.01em; }
+      #br-track { width: min(60vw, 240px); height: 8px; border-radius: 0; background: rgba(43, 35, 64, 0.15); overflow: hidden; }
+      #br-fill { width: 100%; height: 100%; background: #7FB48F; transform-origin: left center; transform: scaleX(0); }
+      #br-error { max-width: min(80vw, 360px); text-align: center; font-weight: 500; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="br-loader" role="status" aria-live="polite">
+      <div id="br-name">Zefi Skies</div>
+      <div id="br-text">Loading</div>
+      <div id="br-track"><div id="br-fill"></div></div>
+      <div id="br-error" hidden></div>
+    </div>
+    <script>
+      (function () {
+        var canvas = document.getElementById("unity-canvas");
+        var loader = document.getElementById("br-loader");
+        var fill = document.getElementById("br-fill");
+        var text = document.getElementById("br-text");
+        var errorBox = document.getElementById("br-error");
+
+        // Tarayici hareketleri oyunu bozmasin: baglam menusu, cift dokunusla/kistirmayla yakinlastirma.
+        document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        document.addEventListener("dblclick", function (e) { e.preventDefault(); }, { passive: false });
+        document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+        document.addEventListener("touchmove", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+        // Yukleme cubugu: sure/egri yok; ilerlemeyi kritik sonumlu bir yay izler (kutle 1, sertlik 170, sonum 26).
+        // prefers-reduced-motion: yay yok, cubuk degere aninda gider.
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+        var target = 0, value = 0, velocity = 0, last = 0, raf = 0;
+        function draw() { fill.style.transform = "scaleX(" + Math.max(0, Math.min(1, value)) + ")"; }
+        function step(now) {
+          var dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
+          last = now;
+          var force = 170 * (target - value) - 26 * velocity;
+          velocity += force * dt;
+          value += velocity * dt;
+          draw();
+          if (Math.abs(target - value) < 0.001 && Math.abs(velocity) < 0.001) { value = target; draw(); raf = 0; last = 0; return; }
+          raf = requestAnimationFrame(step);
+        }
+        function setProgress(p) {
+          target = p;
+          if (reduce && reduce.matches) { value = p; velocity = 0; draw(); return; }
+          if (!raf) raf = requestAnimationFrame(step);
+        }
+
+        function showError(msg) {
+          if (raf) cancelAnimationFrame(raf);
+          raf = 0;
+          loader.hidden = false;
+          text.textContent = "Could not start the game";
+          document.getElementById("br-track").hidden = true;
+          errorBox.hidden = false;
+          errorBox.textContent = String(msg || "Unknown error") + " - try reloading the page.";
+        }
+
+        var config = {
+          arguments: [],
+          dataUrl: "Build/{{{ DATA_FILENAME }}}",
+          frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+          workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+          codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+          symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+          // Bellek: 3x ekranli telefonda tam DPR tuvali cok buyutur; 2 ile sinirla.
+          devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+          showBanner: function (msg, type) { if (type === "error") showError(msg); }
+        };
+
+        // Ses ve sekme: gizli/odaksiz sekmede Unity ana dongusu durur ama Web Audio calmaya devam eder, acik kalan
+        // sekmeler muzigi ust uste calar. Sayfa etkin degilse (gorunmez ya da odaksiz) ya da baska bir Bendrunner
+        // sekmesi sonradan "ben caliyorum" dediyse AudioDirector.SetPageVisible(0) ile sesi duraklatiriz.
+        var unity = null, superseded = false, lastSent = 1; // Unity tarafi varsayilan: etkin
+        var tabId = Math.random().toString(36).slice(2);
+        var channel = null;
+        try { if ("BroadcastChannel" in window) channel = new BroadcastChannel("bendrunner-audio"); } catch (e) { channel = null; }
+
+        function pageActive() { return document.visibilityState === "visible" && document.hasFocus(); }
+        function pushAudioState() {
+          if (!unity) return;
+          var on = pageActive() && !superseded ? 1 : 0;
+          if (on === lastSent) return;
+          try { unity.SendMessage("Audio", "SetPageVisible", on); lastSent = on; } catch (e) { /* Unity henuz hazir degil */ }
+        }
+        function claimAudio() {
+          superseded = false;
+          if (channel) channel.postMessage({ id: tabId });
+          pushAudioState();
+        }
+        function onActivityChange() { if (pageActive()) claimAudio(); else pushAudioState(); }
+        document.addEventListener("visibilitychange", onActivityChange);
+        window.addEventListener("blur", onActivityChange);
+        window.addEventListener("focus", onActivityChange);
+        if (channel) {
+          channel.onmessage = function (e) {
+            if (e.data && e.data.id !== tabId) { superseded = true; pushAudioState(); }
+          };
+        }
+
+        var script = document.createElement("script");
+        script.src = "Build/{{{ LOADER_FILENAME }}}";
+        script.onerror = function () { showError("Could not load the game file"); };
+        script.onload = function () {
+          createUnityInstance(canvas, config, setProgress).then(function (instance) {
+            unity = instance;
+            loader.hidden = true;
+            canvas.focus();   // klavye (Tab/Enter/oklar) ilk tiklamayi beklemeden calissin
+            if (pageActive()) claimAudio(); else pushAudioState();   // yeni acilan sekme digerlerini susturur
+          }).catch(showError);
+        };
+        document.body.appendChild(script);
+      })();
+    </script>
+  </body>
+</html>

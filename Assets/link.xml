@@ -1,0 +1,13 @@
+<!--
+  WebGL/Android "Strip Engine Code": GameObject.CreatePrimitive collider'i yerel (native) taraftan ekler;
+  kodda adi gecmeyen CapsuleCollider siniri bu yuzden derlemeden atiliyordu
+  ("Can't add component because class 'CapsuleCollider' doesn't exist!", PufoRig ayak kapsulleri).
+  Yalniz CreatePrimitive'in ekledigi collider turleri korunur (Sphere/Box kodda da kullaniliyor; guvence).
+-->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+    <type fullname="UnityEngine.BoxCollider" preserve="all"/>
+  </assembly>
+</linker>
