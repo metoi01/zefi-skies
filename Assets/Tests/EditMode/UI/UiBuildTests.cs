@@ -11,10 +11,12 @@ namespace Bendrunner.Tests.UI
     public class UiBuildTests
     {
         private UiRoot _root;
+        private readonly PrefsIsolation _prefs = new PrefsIsolation();
 
         [SetUp]
         public void SetUp()
         {
+            _prefs.Begin();
             _root = UiRoot.Build();
         }
 
@@ -24,6 +26,7 @@ namespace Bendrunner.Tests.UI
             if (_root != null) Object.DestroyImmediate(_root.gameObject);
             GameObject es = GameObject.Find("EventSystem");
             if (es != null) Object.DestroyImmediate(es);
+            _prefs.End();
         }
 
         [Test]
