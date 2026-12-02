@@ -57,6 +57,21 @@ namespace Bendrunner.Tests.Assembly
             yield return CheckSceneOutput("Level");
         }
 
+        // Menu'den Oyna ile Level'e gecis: yeni sahnede de ekran kamerasi, tek dinleyici, muzik ve temiz Console.
+        [UnityTest]
+        public IEnumerator MenuPlay_ToLevel_RendersToScreen_HasListener_PlaysMusic()
+        {
+            yield return LoadScene("Menu");
+            UseMemorySave(UiRoot.Instance);
+            yield return Frames(20);
+
+            UiRoot.Instance.Menu.Play.Press();
+            yield return WaitUntil(() => SceneManager.GetActiveScene().name == "Level" && UiRoot.Instance != null, "Oyna -> Level");
+            yield return Frames(2);
+            UseMemorySave(UiRoot.Instance);
+            yield return CheckSceneOutput("Menu>Level");
+        }
+
         private IEnumerator CheckSceneOutput(string scene)
         {
             // 5 sn gercek zaman: Console'a hicbir kamera/dinleyici uyarisi dusmemeli.
