@@ -3,7 +3,7 @@
 A pastel, pixel-art endless runner for phones and the web: guide Zefi along a three-lane road that floats in the sky and bends toward the horizon.
 
 <p align="center">
-  <a href="docs/media/hero.mp4"><img src="docs/media/hero.gif" width="320" alt="Zefi Skies gameplay: a run that builds a near-miss multiplier and then goes into Fever"></a>
+  <a href="docs/media/hero.mp4"><img src="docs/media/hero.gif" width="320" alt="Zefi Skies gameplay: a run in Fever with the multiplier at its top level"></a>
 </p>
 
 **Status:** prototype, not published to any store. Built with Unity 6 (6000.3.29f1).
@@ -29,16 +29,26 @@ Recorded from the real game. Click a clip for the MP4 (sharper and smaller than 
       Short cuts (about 1.6 s each) of Morning, Mint, Sunset, Dusk and Night (<a href="docs/media/biome-tour.mp4">MP4</a>).
     </td>
   </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/media/wagon.mp4"><img src="docs/media/wagon.gif" width="320" alt="Zefi coming along a side lane, changing into the wagon lane, climbing the ramp, running along the deck and dropping off the end"></a><br>
+      <b>Wagon</b><br>
+      Up the ramp, along the deck over the coins and off the open end in the Mint biome (<a href="docs/media/wagon.mp4">MP4</a>).
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/media/grumbo.mp4"><img src="docs/media/grumbo.gif" width="320" alt="Zefi stumbles against a block and Grumbo, a grumpy cloud, appears close behind"></a><br>
+      <b>Grumbo</b><br>
+      A stumble, then Grumbo closing in from behind (<a href="docs/media/grumbo.mp4">MP4</a>). Recorded with the picture shifted up a little so the whole cloud is in view; in play he peeks in from the bottom edge.
+    </td>
+  </tr>
 </table>
 
 More clips (MP4):
 
 - [Fever](docs/media/fever.mp4): the Flow bar fills and Fever starts; the rainbow ribbon shows and the score multiplier rises from x2 to x4.
-- [Wagon](docs/media/wagon.mp4): riding a wagon in the Mint biome.
-- [Menu and run start](docs/media/menu-run-start.mp4): the title screen, Play, and the first seconds of a run.
+- [Menu and run start](docs/media/menu-run-start.mp4): the title screen, a tap on Play (the button presses in), and the first seconds of a run.
 - [Slide and dive](docs/media/slide-dive.mp4): a slide, and a jump into a mid-air dive.
 - [Plane drop](docs/media/plane-drop.mp4): a carrier plane drops cargo; warning ring, falling crate, landing.
-- [Grumbo](docs/media/grumbo.mp4): a stumble, then Grumbo closing in from behind.
 - [Character](docs/media/character.mp4): studio clip of Zefi (idle, run, jump, slide, dive, stagger).
 
 ## Gallery
@@ -74,7 +84,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-videos.ps1
 - **Three-lane vertical endless runner.** Change lanes, jump and slide; speed rises over the run and the road bends further toward the horizon.
 - **Five biomes:** Morning, Mint, Sunset, Dusk and Night, each with its own palette, horizon, decor and obstacle skins.
 - **Wagons and high routes:** ramps lead onto wagons you can run along on top of, above the ground-level obstacles.
-- **Fever boost with a stacking multiplier:** an unbroken coin streak fills the Flow meter; each fill raises the Fever level (up to 3) and the score multiplier (up to x4).
+- **Fever boost with a stacking multiplier:** an unbroken coin streak fills the Flow meter and starts Fever with a multiplier that climbs from x2 to x4 as the meter refills.
 - **Sky drops:** a carrier plane crosses the sky and drops obstacles onto the road, with a shadow on the landing spot first.
 - **Grumbo chase:** the first hit only stumbles Zefi and brings Grumbo, a grumpy cloud, close behind; a second hit while he is near ends the run.
 - **Slide and dive:** slide under high obstacles, or press down in the air to dive straight into a slide.

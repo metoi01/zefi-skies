@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Encodes the README media from recorded PNG frames: GIF + MP4 + poster per clip, the README gallery (docs/img) and the character poses.
+  Encodes the README media from recorded PPM frames: GIF + MP4 + poster per clip, the README gallery (docs/img) and the character poses.
 
 .DESCRIPTION
   Input: the frame folders written by tools\capture-media.ps1 (<Frames>\<scenario>\f00001.ppm ... plus meta.txt).
@@ -9,6 +9,7 @@
     <name>.gif            360 px wide (exactly 2/3 of the 540 px frame, so nearest-neighbour keeps the pixel grid), 15 fps, generated
                           palette; colours / fps / width are reduced step by step until the file is about 2 MB or less
                           (only for the clips marked Gif in the table below)
+    A clip marked Loop gets a seamless loop first: its last frames are cross-faded into its first frames (see New-LoopFrames).
     <name>_poster.png     one frame (the one named in meta.txt)
   docs\img: small JPEG copies for the README gallery (<= 480 px wide, quality ~82, <= 120 KB each).
   docs\media\character: one still per pose, docs\media\contact_sheet_character.png: the six poses side by side.
@@ -42,29 +43,29 @@ if ($Frames -eq '') {
 $MediaDir = Join-Path $Project 'docs\media'
 $ImgDir = Join-Path $Project 'docs\img'
 
-# scenario folder -> output name, GIF wanted
+# scenario folder -> output name, GIF wanted, Loop = number of cross-fade frames for a seamless loop
 $table = [ordered]@{
-    's0_hero'           = @{ Name = 'hero';           Gif = $true }
+    's0_hero'           = @{ Name = 'hero';           Gif = $true;  Loop = 8 }
     's1_menu_run_start' = @{ Name = 'menu-run-start'; Gif = $false }
-    's2_sabah_combo'    = @{ Name = 'run-combo';      Gif = $true }
-    's3_fever'          = @{ Name = 'fever';          Gif = $true }
+    's2_morning_combo'  = @{ Name = 'run-combo';      Gif = $true }
+    's3_fever'          = @{ Name = 'fever';          Gif = $false }
     's4_slide_dive'     = @{ Name = 'slide-dive';     Gif = $false }
     's5_plane_drop'     = @{ Name = 'plane-drop';     Gif = $false }
-    's6_vagon_nane'     = @{ Name = 'wagon';          Gif = $true }
-    's7_grumbo'         = @{ Name = 'grumbo';         Gif = $false }
-    's8_biyom_turu'     = @{ Name = 'biome-tour';     Gif = $true }
-    's9_karakter'       = @{ Name = 'character';      Gif = $false }
+    's6_wagon_mint'     = @{ Name = 'wagon';          Gif = $true }
+    's7_grumbo'         = @{ Name = 'grumbo';         Gif = $true }
+    's8_biome_tour'     = @{ Name = 'biome-tour';     Gif = $true }
+    's9_character'      = @{ Name = 'character';      Gif = $false }
 }
 
 # README gallery: output name, scenario folder, mark (or 'poster'), frame offset after the mark
 $gallery = @(
     @('menu',            's1_menu_run_start', 'menu',   -20),
-    @('morning',         's8_biyom_turu',     'b0',      20),
-    @('mint',            's8_biyom_turu',     'b1',      20),
-    @('sunset',          's8_biyom_turu',     'b2',      20),
-    @('dusk',            's8_biyom_turu',     'b3',      20),
-    @('night',           's8_biyom_turu',     'b4',      20),
-    @('combo',           's2_sabah_combo',    'poster',   0),
+    @('morning',         's8_biome_tour',     'b0',      20),
+    @('mint',            's8_biome_tour',     'b1',      20),
+    @('sunset',          's8_biome_tour',     'b2',      20),
+    @('dusk',            's8_biome_tour',     'b3',      20),
+    @('night',           's8_biome_tour',     'b4',      20),
+    @('combo',           's2_morning_combo',  'poster',   0),
     @('fever',           's3_fever',          'L3',       0),
     @('plane-drop',      's5_plane_drop',     'poster',   0),
     @('slide',           's4_slide_dive',     'poster',   0),
@@ -105,6 +106,22 @@ function Read-Meta([string]$dir) {
         elseif ($line -match '^mark (\S+)=(-?\d+)') { $meta.marks[$Matches[1]] = [int]$Matches[2] }
     }
     return $meta
+}
+
+# Seamless loop: the first $x frames are dropped and the last $x frames are replaced by a cross-fade from the tail into those
+# first $x frames, so the last frame leads straight into the (new) first frame. Returns the number of frames written to $tmp.
+function New-LoopFrames([string]$ff, [string]$dir, [string]$tmp, [int]$count, [int]$x) {
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    Get-ChildItem -LiteralPath $tmp -Filter 'f*.ppm' | Remove-Item -Force
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $offset = (($count - 2 * $x) / 30.0).ToString('0.######', $inv)
+    $length = ($x / 30.0).ToString('0.######', $inv)
+    $graph = "[1:v]trim=start_frame=0:end_frame=$x,setpts=PTS-STARTPTS[head];[0:v][head]xfade=transition=fade:duration=${length}:offset=${offset},format=rgb24"
+    Invoke-Native $ff @('-y', '-hide_banner', '-loglevel', 'error',
+        '-framerate', '30', '-start_number', "$($x + 1)", '-i', (Join-Path $dir 'f%05d.ppm'),
+        '-framerate', '30', '-start_number', '1', '-i', (Join-Path $dir 'f%05d.ppm'),
+        '-filter_complex', $graph, '-r', '30', '-start_number', '1', (Join-Path $tmp 'f%05d.ppm'))
+    return @(Get-ChildItem -LiteralPath $tmp -Filter 'f*.ppm').Count
 }
 
 function Encode-Mp4([string]$ff, [string]$dir, [string]$out) {
@@ -158,6 +175,16 @@ foreach ($key in $names) {
     try {
         $meta = Read-Meta $dir
         $count = @(Get-ChildItem -LiteralPath $dir -Filter 'f*.ppm').Count
+        $loopDir = ''
+        if ($table[$key].ContainsKey('Loop')) {
+            $x = [int]$table[$key].Loop
+            $loopDir = Join-Path $Frames "_loop\$key"
+            $written = New-LoopFrames $ff $dir $loopDir $count $x
+            if ($written -ne ($count - $x)) { throw "loop: expected $($count - $x) frames, got $written" }
+            $meta.poster = [Math]::Max(1, $meta.poster - $x)
+            $dir = $loopDir
+            $count = $written
+        }
         $mp4 = Join-Path $MediaDir "$name.mp4"
         $crf = Encode-Mp4 $ff $dir $mp4
         $info = "$name : $count frames, mp4 {0:N0} KB (crf $crf)" -f ((Get-Item -LiteralPath $mp4).Length / 1KB)
@@ -171,6 +198,7 @@ foreach ($key in $names) {
         }
         Invoke-Native $ff @('-y', '-hide_banner', '-loglevel', 'error', '-i', (Join-Path $dir ('f{0:D5}.ppm' -f $meta.poster)),
             '-frames:v', '1', '-update', '1', (Join-Path $MediaDir "${name}_poster.png"))
+        if ($loopDir -ne '') { Remove-Item -LiteralPath $loopDir -Recurse -Force }
         Write-Host $info
     } catch {
         Write-Host "FAILED ${key}: $($_.Exception.Message)" -ForegroundColor Red
@@ -195,8 +223,8 @@ foreach ($g in $gallery) {
 }
 
 # Character stills + contact sheet
-$charDir = Join-Path $Frames 's9_karakter'
-if ((Test-Path -LiteralPath (Join-Path $charDir 'stills')) -and ($Clips.Count -eq 0 -or $names -contains 's9_karakter')) {
+$charDir = Join-Path $Frames 's9_character'
+if ((Test-Path -LiteralPath (Join-Path $charDir 'stills')) -and ($Clips.Count -eq 0 -or $names -contains 's9_character')) {
     $dest = Join-Path $MediaDir 'character'
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
     Get-ChildItem -LiteralPath (Join-Path $charDir 'stills') -Filter '*.png' | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dest $_.Name) -Force }
