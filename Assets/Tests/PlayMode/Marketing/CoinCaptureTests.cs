@@ -135,10 +135,18 @@ namespace Bendrunner.Tests.Marketing
             s.SpeedProvider = prev;
         }
 
-        // Oyuncunun 10-35 m onunde yay (y > 1,8, yerden) ya da serit merkezinden >= 0,6 m kaymis coin sayisi.
+        // Oyuncunun 10-35 m onunde yay (y > 1,8, yerden) ya da serit merkezinden >= 0,6 m kaymis coin sayisi; kameranin
+        // onunde (oyuncunun 7 m onune dek, kendi seridinde) coin varsa 0 (kareyi kapatmasin).
         private static int RiskCoinsAhead(GameWiring w)
         {
             Vector3 p = w.Player.player.transform.position;
+            foreach (WorldStreamer.ActiveChunk c in w.World.ActiveChunks)
+                foreach (GameObject coin in c.Coins)
+                {
+                    if (coin == null || !coin.activeSelf) continue;
+                    Vector3 q = coin.transform.position;
+                    if (q.z > p.z - 1f && q.z < p.z + 7f && Mathf.Abs(q.x - p.x) < 2.5f) return 0;
+                }
             int n = 0;
             foreach (WorldStreamer.ActiveChunk c in w.World.ActiveChunks)
             {

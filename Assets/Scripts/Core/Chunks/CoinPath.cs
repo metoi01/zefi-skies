@@ -9,7 +9,8 @@ namespace Bendrunner.Core.Chunks
     ///
     /// RISK-ODUL. Satir = z'de ust uste binen (RowJoinMeters icinde) engeller; satir basina tek "oge":
     ///  - Ziplama (Low, Gap, SwingBar-Low): engelin seridinde oyuncunun gercek ziplama egrisi boyunca yay
-    ///    (JumpArcY: tepe engel ortasinda, yarim boy v T_air / 2; T_air ve v0 PassabilityTuning = PlayerTuning).
+    ///    (JumpArcY: tepe engel ortasinda, yarim boy v T_air / 2; T_air ve v0 PassabilityTuning = PlayerTuning); kalkis
+    ///    oncesi ve inis sonrasi ArcRunwayCoins yerde coin.
     ///    SwingBar'da ip hatti (merkez +- SwingCoinClearMeters) bos kalir.
     ///  - Egilme (High, Tunnel, SwingBar-High): engelin altinda yer seviyesinde (DuckY) egilme cizgisi; DuckLeadMeters
     ///    once baslar. Egilmeyen o seritte gecemez, yani coin'i ancak egilen alir.
@@ -82,6 +83,10 @@ namespace Bendrunner.Core.Chunks
         /// <summary>Kacis kivrilmasi izgaraya hizalanir: bir hucre tam bu serit kesrine duser (egri her hizda gorunur).
         /// Kivrilma bu yuzden en gec andan en cok bir hucre (SpacingMeters) erken baslar.</summary>
         public const float EscapeKinkFraction = 0.45f;
+
+        /// <summary>Ziplama yayinin oncesinde (kalkis) ve sonrasinda (inis) ayni seritte yerdeki coin sayisi: yay kopuk
+        /// gorunmez, oyuncu kalkis noktasina cagrilir.</summary>
+        public const int ArcRunwayCoins = 1;
 
         /// <summary>Yastik/boost onundeki cagiran coin sayisi.</summary>
         public const int PadLeadCoins = 2;
@@ -752,12 +757,17 @@ namespace Bendrunner.Core.Chunks
             float half = 0.5f * _v * PassabilityTuning.JumpAirTime;
             bool swing = o.Kind == ObstacleKind.SwingBar;
             int last = -1;
+            // Kalkis ve inis pisti (yerde).
+            for (int k = CellAtOrAfter(c - half - ArcRunwayCoins * SpacingMeters); k < CellAtOrAfter(c - half) && k < _cells; k++)
+                Put(k, o.Lane, ChunkDecor.CoinY);
+            for (int k = CellAtOrBefore(c + half) + 1; k <= CellAtOrBefore(c + half + ArcRunwayCoins * SpacingMeters) && k < _cells; k++)
+                if (Put(k, o.Lane, ChunkDecor.CoinY)) last = k;
             for (int k = CellAtOrAfter(c - half); k <= CellAtOrBefore(c + half) && k < _cells; k++)
             {
                 float z = CellZ(k);
                 if (swing && Math.Abs(z - c) < SwingCoinClearMeters) continue;
                 float y = Math.Max(ChunkDecor.CoinY, JumpArcY(z, c, _v));
-                if (Put(k, o.Lane, y)) last = k;
+                if (Put(k, o.Lane, y) && k > last) last = k;
             }
             return last;
         }
