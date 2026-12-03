@@ -16,7 +16,7 @@ namespace Bendrunner.Tests.Variety
     {
         public const float AnticipateSeconds = 0.3f;   // serit degisimi suresi kadar once hedefe yonel
         public const float LookMaxMeters = 25f;
-        public const float SafeAheadSeconds = 0.5f;    // hedef seritte bu kadar ilerisi serit kapatan engelden bos olmali
+        public const float SafeAheadSeconds = 0.6f;    // hedef seritte bu kadar ilerisi engelden bos olmali
         public const float SafeAheadPadMeters = 2f;
 
         private readonly WorldStreamer _w;
@@ -93,11 +93,12 @@ namespace Bendrunner.Tests.Variety
             return target;
         }
 
-        // Serit [pz - 1, pz + v SafeAhead + pad] boyunca serit kapatan engelden bos, yanal girise acik mi?
+        // Serit [pz - 1, pz + v SafeAhead + pad] guvenli mi? Bulundugu seritte yalniz serit kapatan engel; yeni seride
+        // geciste her engel (son anda giren oyuncu ziplama/egilme zamanlamasini kaciriyor) ve vagon govdesi.
         private bool Safe(int lane, float pz, float v)
         {
-            float z1 = pz + v * SafeAheadSeconds + SafeAheadPadMeters;
             bool switching = lane != _p.LaneTarget;
+            float z1 = pz + v * SafeAheadSeconds + SafeAheadPadMeters;
             foreach (WorldStreamer.ActiveChunk c in _w.ActiveChunks)
             {
                 for (int i = 0; i < c.Obstacles.Count; i++)
@@ -105,6 +106,7 @@ namespace Bendrunner.Tests.Variety
                     ObstacleInfo o = c.Obstacles[i].GetComponent<ObstacleInfo>();
                     bool here = o.Lane == lane || (o.Kind == ObstacleKind.MovingBlock && o.ToLane == lane);
                     if (!here || o.ZEnd < pz - 1f || o.ZStart > z1) continue;
+                    if (switching) return false;
                     switch (o.Kind)
                     {
                         case ObstacleKind.Block:

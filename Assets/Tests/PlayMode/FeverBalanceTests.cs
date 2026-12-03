@@ -16,7 +16,7 @@ namespace Bendrunner.Tests.Fever
     ///     sonra seviye coin'le yigilir (L3'e ulasilir: "boost katlanir"), ama bir Fever 20,5 sn'yi asmaz (tavan) ve bitince
     ///     coin akmaya devam etse de Flow en az 5,5 sn bos kalir (bekleme).
     /// (2) Bot olcumu (Explicit, 3 tohum x 240 sn, coin izleyen bot CoinFollowerBot: VarietyBot'un plani + coin kumesine
-    ///     serit tercihi, kumelerin %10'unu kacirir; kalkansiz, olumde yeniden baslar; olum nedeni loglanir). Coin
+    ///     serit tercihi, kumelerin %5'ini kacirir; kalkansiz, olumde yeniden baslar; olum nedeni loglanir). Coin
     ///     koreografisinden once coin izi cozucunun yolundaydi, plan izleyen bot onu kendiliginden topluyordu:
     ///     guclu bot (tum coin'ler): Fever'da gecen oran &lt;= %30, iki Fever arasi ortalama &gt;= 25 sn, Fever basina seviye
     ///     atlama &lt;= 1, L3'e varan Fever &lt; %20, her Fever &lt;= 20,5 sn, her bitisten sonra &gt;= 5,5 sn Flow bos.
@@ -178,7 +178,7 @@ namespace Bendrunner.Tests.Fever
         private static readonly int[] Seeds5 = { 31337, 4242, 9001, 777, 2026 };
 
         // Coin izleyen bot her coin kumesini bu olasilikla kacirir (insan payi; CoinFollowerBot).
-        private const float CoinMissChance = 0.1f;
+        private const float CoinMissChance = 0.05f;
 
         private IEnumerator RunBots(float rowTake, System.Action<BotStats> done) { return RunBots(rowTake, Seeds3, false, done); }
 
