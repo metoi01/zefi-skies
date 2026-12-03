@@ -15,6 +15,25 @@ namespace Bendrunner.UI
         public const string SoundOff = "Sound: Off";
         public const string BestFormat = "Best: {0}";
         public const string Exit = "Exit";
+        public const string Shop = "Shop";
+
+        // --- Magaza (guclendirici satin alma)
+        public const string Back = "Back";
+        public const string Buy = "Buy";
+        public const string BuyMax = "Max";
+        public const string Selected = "Selected";
+        public const string OwnedFormat = "Owned: {0}";
+        // Ipucu uc durum: hic esya yok + hicbirine yetmiyor (Empty), hic esya yok + alinabilir (Buy), esya var (Select).
+        // Uzun olan (Empty) elle iki dengeli satira bolunur: telefonda (390 px) kendiliginden kirilsa son satir tek kelime kalirdi
+        // (ShopViewTests her olcekte satirlari ve yetim kelimeyi olcer).
+        public const string ShopHintEmpty = "Collect coins in a run\nto buy power-ups";
+        public const string ShopHintBuy = "Buy a power-up to start";
+        public const string ShopHintSelect = "Tap one you own to pick it";
+        public const string ShopUseInfo = "Use in a run: double-tap or E";
+        public const string EffectMagnet = "Pulls coins to you";
+        public const string EffectDoubleCoins = "Coins count twice";
+        public const string EffectHighJump = "Jump much higher";
+        public const string EffectShield = "Ignore obstacles";
 
         // --- HUD
         public const string Flow = "FLOW";
@@ -71,6 +90,24 @@ namespace Bendrunner.UI
         public static string Best(int best)
         {
             return string.Format(BestFormat, UiKit.FormatInt(best));
+        }
+
+        /// <summary>Magaza kartindaki adet: 3 -> "Owned: 3".</summary>
+        public static string Owned(int count)
+        {
+            return string.Format(OwnedFormat, UiKit.FormatInt(count));
+        }
+
+        /// <summary>Magaza kartinin tek satirlik etki metni.</summary>
+        public static string Effect(PowerUpKind kind)
+        {
+            switch (kind)
+            {
+                case PowerUpKind.Invincible: return EffectShield;
+                case PowerUpKind.CoinsDoubled: return EffectDoubleCoins;
+                case PowerUpKind.HighJump: return EffectHighJump;
+                default: return EffectMagnet;
+            }
         }
 
         public static string NearMiss(int multiplier)

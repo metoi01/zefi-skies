@@ -17,6 +17,7 @@ namespace Bendrunner.UI
     /// Sahne baglamasinin (GameWiring) kullandigi genel API: Session, Hud/Menu/GameOver/Pause, PlayRequested,
     /// MenuRequested, RestartRequested, ExitRequested, PausedChanged, SoundEnabledChanged (static),
     /// SpeedProvider, IsPlaying, ReportNearMiss, ReducedMotion, SetPaused, SetSoundEnabled.
+    /// Magaza: menudeki Shop -> OpenShop, ShopView'in Back'i ya da Esc -> CloseShop.
     /// </summary>
     public sealed class UiRoot : MonoBehaviour
     {
@@ -47,6 +48,8 @@ namespace Bendrunner.UI
         public MenuView Menu { get; private set; }
         public GameOverView GameOver { get; private set; }
         public PauseView Pause { get; private set; }
+        /// <summary>Guclendirici magazasi (yalniz ana menuden acilir).</summary>
+        public ShopView Shop { get; private set; }
         public bool IsPaused { get; private set; }
 
         public Func<float> SpeedProvider
@@ -74,6 +77,7 @@ namespace Bendrunner.UI
                 if (Menu != null) Menu.ReducedMotion = value;
                 if (GameOver != null) GameOver.ReducedMotion = value;
                 if (Pause != null) Pause.ReducedMotion = value;
+                if (Shop != null) Shop.ReducedMotion = value;
             }
         }
 
@@ -113,6 +117,7 @@ namespace Bendrunner.UI
             Session = gameObject.AddComponent<RunSession>();
 
             Menu = MenuView.Build(frame);
+            Shop = ShopView.Build(frame);
             Hud = HudBuilder.Build(frame);
             GameOver = GameOverView.Build(frame);
             Pause = PauseView.Build(frame);
@@ -122,6 +127,8 @@ namespace Bendrunner.UI
             Menu.PlayRequested += HandlePlay;
             Menu.SoundToggleRequested += ToggleSound;
             Menu.ExitRequested += HandleExit;
+            Menu.ShopRequested += OpenShop;
+            Shop.CloseRequested += CloseShop;
             GameOver.RestartRequested += HandleRestart;
             Pause.ResumeRequested += HandleResume;
             Pause.SoundToggleRequested += ToggleSound;
@@ -129,6 +136,7 @@ namespace Bendrunner.UI
             Session.RunFinished += HandleRunFinished;
 
             Menu.SetBest(Session.BestScore);
+            Menu.SetBalance(Session.Inventory.Balance);
             Menu.SetSoundOn(Session.SoundOn);
             Pause.SetSoundOn(Session.SoundOn);
 
@@ -176,6 +184,7 @@ namespace Bendrunner.UI
         private void HandleGameStarted()
         {
             RestoreTime();
+            Shop.Hide();
             Menu.Hide();
             GameOver.Hide();
             Pause.Hide();
@@ -185,6 +194,7 @@ namespace Bendrunner.UI
         // OnGameStarted'dan sonra gelir; yeniden baslatmada yalniz Playing de gelebilir.
         private void HandlePlaying()
         {
+            Shop.Hide();
             if (IsPaused || Hud.IsShown) return;
             Menu.Hide();
             GameOver.Hide();
@@ -207,6 +217,7 @@ namespace Bendrunner.UI
         private void HandleGameReset()
         {
             RestoreTime();
+            Shop.Hide();
             Hud.Hide();
             GameOver.Hide();
             Pause.Hide();
@@ -228,6 +239,38 @@ namespace Bendrunner.UI
         private void HandleRestart()
         {
             RestartRequested?.Invoke();
+        }
+
+        /// <summary>Magazayi acar: menu dugmeleri pasiflesir (sekme ve dokunma magazada kalir).</summary>
+        public void OpenShop()
+        {
+            if (!Menu.IsShown || Shop.IsShown) return;
+            bool keyboard = Menu.ShopButton.FocusRingVisible;
+            Menu.SetInteractable(false);
+            Menu.SetBalanceHidden(true);   // magazanin kendi bakiyesi ayni yerde: menudeki solar, sayi iki kez donmez
+            Shop.Show(Session.Inventory);
+            EventSystem es = EventSystem.current;
+            if (es == null) return;
+            // Klavyeyle acildiysa odak ilk karta gecer (halka gorunur); dokunmayla acildiysa odak birakilir.
+            if (keyboard) es.SetSelectedGameObject(Shop.CardButton(0).gameObject, new BaseEventData(es));
+            else es.SetSelectedGameObject(null);
+        }
+
+        /// <summary>Magazayi kapatir (Back, Esc); bakiye menude yeni degerine yuvarlanir.</summary>
+        public void CloseShop()
+        {
+            if (!Shop.IsShown) return;
+            EventSystem es = EventSystem.current;
+            GameObject current = es != null ? es.currentSelectedGameObject : null;
+            UiButton focused = current != null ? current.GetComponent<UiButton>() : null;
+            bool keyboard = focused != null && focused.FocusRingVisible;
+            Shop.Hide();
+            Menu.SetInteractable(true);
+            Menu.SetBalance(Session.Inventory.Balance);   // magazadayken gizli yuvarlandi; geri gelince son sayiyi gosterir
+            Menu.SetBalanceHidden(false);
+            if (es == null) return;
+            if (keyboard) es.SetSelectedGameObject(Menu.ShopButton.gameObject, new BaseEventData(es));
+            else es.SetSelectedGameObject(null);
         }
 
         private void HandleExit()
@@ -308,6 +351,8 @@ namespace Bendrunner.UI
 
         private void Update()
         {
+            // Bakiye depodan okunur (kosu sonu ya da baska bir oturum degistirebilir); degisince menude yuvarlanir.
+            if (Menu.IsShown) Menu.SetBalance(Session.Inventory.Balance);
 #if ENABLE_LEGACY_INPUT_MANAGER
             HandleKeyboard();
 #endif
@@ -316,11 +361,7 @@ namespace Bendrunner.UI
 #if ENABLE_LEGACY_INPUT_MANAGER
         private void HandleKeyboard()
         {
-            if (Input.GetKeyDown(KeyCode.Escape))
-            {
-                if (IsPaused) SetPaused(false);
-                else if (Hud.IsShown) SetPaused(true);
-            }
+            if (Input.GetKeyDown(KeyCode.Escape)) HandleEscape();
 
             EventSystem es = EventSystem.current;
             if (es == null) return;
@@ -336,7 +377,11 @@ namespace Bendrunner.UI
             UiButton button = current != null ? current.GetComponent<UiButton>() : null;
             if (button != null)
             {
-                if (Input.GetKeyDown(KeyCode.Space)) button.Press();   // Enter'i EventSystem Submit ile verir
+                // Enter'i EventSystem Submit ile verir; InputManager Space'i de Submit'e bagliysa (bu projede oyle) ayni karede
+                // modul zaten dugmeyi tetikler: ikinci Press yok. Modul sirasi (UiRoot once ya da sonra) fark etmez.
+                bool submitDelivered = es.currentInputModule is StandaloneInputModule module
+                                       && Input.GetButtonDown(module.submitButton);
+                if (ShouldPressOnSpace(Input.GetKeyDown(KeyCode.Space), submitDelivered)) button.Press();
             }
             else if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.UpArrow)
                   || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)
@@ -346,6 +391,25 @@ namespace Bendrunner.UI
             }
         }
 #endif
+
+        /// <summary>
+        /// Esc: magaza aciksa kapatir; yoksa duraklatir ya da devam ettirir (menude ve oyun sonunda bir sey yapmaz).
+        /// </summary>
+        public void HandleEscape()
+        {
+            if (Shop.IsShown) CloseShop();
+            else if (IsPaused) SetPaused(false);
+            else if (Hud.IsShown) SetPaused(true);
+        }
+
+        /// <summary>
+        /// Space ile odaktaki dugmeye elle Press verilsin mi: Space bu karede zaten Submit olarak iletildiyse
+        /// (EventSystem dugmenin OnSubmit'ini cagirir) hayir; yoksa evet.
+        /// </summary>
+        public static bool ShouldPressOnSpace(bool spaceDown, bool submitDeliveredThisFrame)
+        {
+            return spaceDown && !submitDeliveredThisFrame;
+        }
 
         /// <summary>Gorunur ve etkin dugmeler arasinda dir (+1/-1) kadar ilerler (Tab).</summary>
         public void MoveSelection(int dir)
@@ -380,7 +444,8 @@ namespace Bendrunner.UI
             {
                 foreach (var p in poses) p.Tick(dt);
                 Hud.Tick(dt);
-                Menu.Tick();
+                Menu.Tick(dt);
+                Shop.Tick(dt);
                 GameOver.Tick();
                 Pause.Tick();
             }

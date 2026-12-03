@@ -257,8 +257,11 @@ public class UiRootTests
         Assert.IsTrue(_root.Menu.Play.FocusRingVisible);
 
         _root.MoveSelection(1);
-        Assert.AreSame(_root.Menu.SoundButton.gameObject, EventSystem.current.currentSelectedGameObject);
+        Assert.AreSame(_root.Menu.ShopButton.gameObject, EventSystem.current.currentSelectedGameObject, "Shop sits right under Play");
         Assert.IsFalse(_root.Menu.Play.FocusRingVisible);
+
+        _root.MoveSelection(1);
+        Assert.AreSame(_root.Menu.SoundButton.gameObject, EventSystem.current.currentSelectedGameObject);
 
         // fare/dokunma secimi halka cizmez
         _root.Menu.Play.OnSelect(new PointerEventData(EventSystem.current));

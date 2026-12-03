@@ -113,6 +113,20 @@ namespace Bendrunner.Core.Score
         }
 
         /// <summary>
+        /// Seciliyi dogrudan verilen ture koyar (magaza karti). Yalniz adedi &gt; 0 olan tur secilir: aksi halde false ve
+        /// hicbir sey degismez. Tur zaten seciliyse true doner, olay yok; secim degisince Changed bir kez.
+        /// </summary>
+        public bool Select(PowerUpKind kind)
+        {
+            int i = IndexOf(kind);
+            if (i < 0 || _counts[i] <= 0) return false;
+            if (i == _selectedIndex) return true;
+            _selectedIndex = i;
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>
         /// Secili turden 1 adet dusurur, kaydeder, tuketilen turu doner; secili yoksa null ve hicbir sey degismez.
         /// Etkinlestirme kurallari (kosu suruyor mu, tur zaten aktif mi) cagiranin isidir (PowerUpsManager.UseSelected).
         /// </summary>

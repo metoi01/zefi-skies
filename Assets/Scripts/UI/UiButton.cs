@@ -16,6 +16,8 @@ namespace Bendrunner.UI
         public const float PressedScale = 0.94f;
 
         public event Action Clicked;
+        /// <summary>Pasif (interactable=false) dugmeye dokunuldu: tiklama yok, gorunur bir "olmaz" tepkisi icin.</summary>
+        public event Action Refused;
 
         internal UiSpringPose Pose;
         internal Image Face;
@@ -40,10 +42,15 @@ namespace Bendrunner.UI
             Press();
         }
 
-        /// <summary>Tiklama (fare, Enter, Space). Pasifken etkisiz.</summary>
+        /// <summary>Tiklama (fare, Enter, Space). Pasifken tiklama yok; yalniz Refused (dugmenin kendisi pasifse).</summary>
         public void Press()
         {
-            if (!IsActive() || !IsInteractable()) return;
+            if (!IsActive()) return;
+            if (!IsInteractable())
+            {
+                if (!interactable) Refused?.Invoke();
+                return;
+            }
             Clicked?.Invoke();
         }
 

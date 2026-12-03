@@ -7,8 +7,11 @@ using UnityEngine.UI;
 namespace Bendrunner.UI
 {
     /// <summary>
-    /// Ana menu: kivrik baslik "Zefi Skies" (CurvedText; harfler sirayla yayli sekerek belirir), Play (Accent),
-    /// ses ac/kapa, "Best: N" ve (yalniz masaustunde) Exit. Ogeler asagidan sirayla belirir: her oge LightBouncy;
+    /// Ana menu: kivrik baslik "Zefi Skies" (CurvedText; harfler sirayla yayli sekerek belirir), Play (Accent), Shop
+    /// (guclendirici magazasi, ShopView), ses ac/kapa, "Best: N", (yalniz masaustunde) Exit ve sag ustte coin bakiyesi
+    /// (HUD coin sayaci ile ayni yer ve dil). Bakiye degisince sayi CountRoll ile yuvarlanir ("crisp" yay, asim yok)
+    /// ve kucuk bir olcek durtusu alir ("light, playful" yay). Magaza acilinca bu bakiye ayni yayla yukari cekilip solar
+    /// (magazanin kendi bakiyesi ayni yerde; ayni sayi iki kez donmesin), kapaninca geri iner; ReducedMotion'da aninda. Ogeler asagidan sirayla belirir: her oge LightBouncy;
     /// sira = bir oncekinin %50 yoluna varinca (zamanlayici yok). ReducedMotion: hepsi aninda gorunur.
     /// Metinler UiStrings'ten.
     /// Klavye: Tab / oklar / Enter / Space (UiRoot yonetir); odak halkasi UiButton'da.
@@ -17,10 +20,16 @@ namespace Bendrunner.UI
     {
         /// <summary>Asagi dogru baslangic kaymasi (kanvas birimi).</summary>
         private const float RiseFrom = -170f;
+        /// <summary>Play ve Shop merkezleri (alt kenardan, kanvas birimi): Shop araya girdigi icin Play yukari alindi.</summary>
+        private const float PlayY = 730f;
+        private const float ShopY = 540f;
+        /// <summary>Kenar boslugu (HudBuilder ile ayni).</summary>
+        private const float M = 48f;
 
         public event Action PlayRequested;
         public event Action SoundToggleRequested;
         public event Action ExitRequested;
+        public event Action ShopRequested;
 
         internal CanvasGroup Group;
         internal UiSpringPose[] Items;     // belirme sirasi
@@ -29,8 +38,22 @@ namespace Bendrunner.UI
         internal UiButton PlayButton;
         public UiButton SoundButton { get; internal set; }
         public UiButton ExitButton { get; internal set; }
+        public UiButton ShopButton { get; internal set; }
+        internal Text BalanceText;
+        internal RectTransform BalanceRect;
+        internal UiSpringPose BalancePose;
+        /// <summary>Sag ustteki bakiyenin gorunurlugu: 0 = gizli (magaza acik), 1 = yerinde.</summary>
+        public float BalanceProgress { get { return BalancePose != null ? BalancePose.Progress : 1f; } }
+        /// <summary>Sag ustteki bakiyenin saydamligi (testler ve araclar icin).</summary>
+        public float BalanceAlpha { get { return BalanceRect != null ? BalanceRect.GetComponent<CanvasGroup>().alpha : 1f; } }
+        /// <summary>Sag ustteki bakiye yazisi (yuvarlanirken ara degerler).</summary>
+        public string BalanceString { get { return BalanceText != null ? BalanceText.text : null; } }
+        /// <summary>Gosterilmesi istenen bakiye (yuvarlanma hedefi; henuz verilmediyse -1).</summary>
+        public int BalanceTarget { get { return _balanceTarget; } }
 
         public bool IsShown { get; private set; }
+        /// <summary>Menu dugmeleri tiklanabilir mi (magaza acikken false).</summary>
+        public bool Interactable { get { return Group != null && Group.interactable; } }
         public int ItemCount { get { return Items.Length; } }
         /// <summary>Belirme zincirinde simdiye dek baslatilan oge sayisi.</summary>
         public int StartedItemCount { get { return _next; } }
@@ -52,6 +75,10 @@ namespace Bendrunner.UI
 
         private int _next;
         private bool _chaining;
+        private int _balanceTarget = -1;
+        private readonly CountRoll _balance = new CountRoll();
+        private bool _balanceHidden;
+        private float _balanceScaleApplied = float.NaN;
 
         /// <summary>Cikis dugmesi bu platformda anlamli mi (WebGL ve mobilde degil).</summary>
         public static bool ExitSupported(RuntimePlatform platform)
@@ -66,6 +93,19 @@ namespace Bendrunner.UI
             if (BestText != null) BestText.text = UiStrings.Best(best);
         }
 
+        /// <summary>
+        /// Bakiyeyi gosterir. Ilk deger ve ReducedMotion aninda; sonraki degisimler yayla yuvarlanir (yarida yeni hedef
+        /// gelirse sayi bulundugu yerden ve hizindan devam eder).
+        /// </summary>
+        public void SetBalance(int balance)
+        {
+            if (balance == _balanceTarget) return;
+            bool first = _balanceTarget < 0;
+            _balanceTarget = balance;
+            _balance.SetTarget(balance, first || _reduced);
+            if (BalanceText != null) BalanceText.text = UiKit.FormatInt(_balance.Shown);
+        }
+
         public void SetSoundOn(bool on)
         {
             if (SoundButton != null) SoundButton.Label.text = UiStrings.SoundLabel(on);
@@ -76,10 +116,31 @@ namespace Bendrunner.UI
             if (ExitButton != null) ExitButton.gameObject.SetActive(visible);
         }
 
+        /// <summary>
+        /// Magaza acikken bakiyeyi gizler (yukari cekilip solar), kapaninca geri getirir. Belirme zinciri henuz bakiyeye
+        /// varmadiysa sira gelince de gizli kalir. ReducedMotion'da aninda.
+        /// </summary>
+        public void SetBalanceHidden(bool hidden)
+        {
+            _balanceHidden = hidden;
+            if (BalancePose == null || !IsShown) return;
+            if (_next <= BalanceItemIndex) return;   // zincir sirasi gelince RevealItem karar verir
+            RevealItem(BalancePose);
+        }
+
+        private int BalanceItemIndex { get { return Array.IndexOf(Items, BalancePose); } }
+
+        private void RevealItem(UiSpringPose p)
+        {
+            if (p == BalancePose && _balanceHidden) p.MoveTo(p.HiddenScale, p.HiddenOffset);
+            else p.MoveTo(1f, 0f);
+        }
+
         public void Show()
         {
             if (IsShown) return;
             IsShown = true;
+            _balanceHidden = false;
             Group.interactable = true;
             Group.blocksRaycasts = true;
             foreach (var p in Items) p.PlaceHidden();
@@ -108,8 +169,20 @@ namespace Bendrunner.UI
         /// <summary>Belirme zincirini ilerletir: sira, bir oncekinin %50 yoluna varinca.</summary>
         public void Tick()
         {
+            Tick(Time.unscaledDeltaTime);
+        }
+
+        public void Tick(float dt)
+        {
             if (_chaining) AdvanceChain();
             Title.Tick();
+            if (_balance.Step(dt, _reduced) && BalanceText != null) BalanceText.text = UiKit.FormatInt(_balance.Shown);
+            float scale = _balance.Scale;
+            if (BalanceText != null && scale != _balanceScaleApplied)
+            {
+                _balanceScaleApplied = scale;
+                BalanceText.rectTransform.localScale = Vector3.one * scale;
+            }
         }
 
 
@@ -117,7 +190,7 @@ namespace Bendrunner.UI
         {
             while (_next < Items.Length && (_next == 0 || Items[_next - 1].Progress >= 0.5f))
             {
-                Items[_next].MoveTo(1f, 0f);
+                RevealItem(Items[_next]);
                 if (_next == 0) Title.Reveal();   // baslik kabi belirirken harfler kendi zincirini baslatir
                 _next++;
             }
@@ -147,9 +220,16 @@ namespace Bendrunner.UI
 
             UiButton play = UiButton.Create(root, "PlayButton", UiStrings.Play, new Vector2(720, 180),
                                             Palette.Accent, Palette.Ink, UiTypography.ButtonBig, 6f, 12);
-            UiKit.Place((RectTransform)play.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0, 560f), new Vector2(720, 180));
+            UiKit.Place((RectTransform)play.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0, PlayY), new Vector2(720, 180));
             view.PlayButton = play;
             items.Add(Pose(play.gameObject));
+
+            // Magaza: Play'in hemen altinda (sekme sirasi Play -> Shop -> Sound -> Exit, gorunen sirayla ayni).
+            UiButton shop = UiButton.Create(root, "ShopButton", UiStrings.Shop, new Vector2(520, 130),
+                                            Palette.HudText, Palette.Ink, UiTypography.ButtonSmall, 6f, 9);
+            UiKit.Place((RectTransform)shop.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0, ShopY), new Vector2(520, 130));
+            view.ShopButton = shop;
+            items.Add(Pose(shop.gameObject));
 
             UiButton sound = UiButton.Create(root, "SoundButton", UiStrings.SoundOn, new Vector2(520, 130),
                                              Palette.HudText, Palette.Ink, UiTypography.ButtonSmall, 6f, 9);
@@ -169,12 +249,43 @@ namespace Bendrunner.UI
             exit.gameObject.SetActive(ExitSupported(Application.platform));
             items.Add(Pose(exit.gameObject));
 
+            // Coin bakiyesi (sag ust): HUD coin sayaciyla ayni yer, ikon ve rakam yazi tipi.
+            RectTransform bal = UiKit.NewRect("Balance", root);
+            UiKit.Place(bal, new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-M, -(M + 55f)), new Vector2(200, 100));
+            var layout = bal.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.childAlignment = TextAnchor.MiddleRight;
+            layout.spacing = 16f;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+            var fitter = bal.gameObject.AddComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            Image coinIcon = UiKit.NewImage(bal, "Icon", PixelIcons.Coin(), Color.white);
+            var iconLe = coinIcon.gameObject.AddComponent<LayoutElement>();
+            iconLe.preferredWidth = 84f;
+            iconLe.preferredHeight = 84f;
+            Text balText = UiKit.NewText(bal, "Count", "0", UiTypography.Coin, TextAnchor.MiddleRight, Palette.HudText, digits: true);
+            var balLe = balText.gameObject.AddComponent<LayoutElement>();
+            balLe.minHeight = 84f;
+            view.BalanceText = balText;
+            view.BalanceRect = bal;
+            // Belirme: basligin hemen ardindan, ustten iner (dugmeler alttan yukselir).
+            UiSpringPose balPose = bal.gameObject.AddComponent<UiSpringPose>();
+            balPose.HiddenOffset = -RiseFrom;
+            balPose.FadeWithProgress = true;
+            balPose.CaptureBase();
+            view.BalancePose = balPose;
+            items.Insert(1, balPose);
+
             view.Items = items.ToArray();
             foreach (var p in view.Items) p.PlaceHidden();
 
             play.Clicked += view.RaisePlay;
             sound.Clicked += view.RaiseSound;
             exit.Clicked += view.RaiseExit;
+            shop.Clicked += view.RaiseShop;
 
             view.Group.interactable = false;
             view.Group.blocksRaycasts = false;
@@ -196,5 +307,14 @@ namespace Bendrunner.UI
         private void RaisePlay() { PlayRequested?.Invoke(); }
         private void RaiseSound() { SoundToggleRequested?.Invoke(); }
         private void RaiseExit() { ExitRequested?.Invoke(); }
+        private void RaiseShop() { ShopRequested?.Invoke(); }
+
+        /// <summary>Menu dugmeleri tiklanabilir mi (magaza acikken kapali: sekme ve dokunma magazada kalir).</summary>
+        public void SetInteractable(bool on)
+        {
+            if (!IsShown) return;
+            Group.interactable = on;
+            Group.blocksRaycasts = on;
+        }
     }
 }
