@@ -105,7 +105,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-videos.ps1
    - **Bendrunner > Play Menu** or **Play Level** opens the scene and enters Play mode.
    - **Bendrunner > Game View > 9:16** sets a portrait Game view.
 
-Building WebGL and Android: see [docs/build.md](docs/build.md).
+Building WebGL and Android: see [docs/build.md](docs/build.md). The WebGL build (uncompressed, as the build script produces it) is 34.42 MB in total, measured on 2026-12-03: 27.5 MB of WebAssembly, 6.5 MB of game data and under 0.5 MB of loader scripts (sizes in MiB, 36,094,336 bytes in all).
 
 ### Controls
 
