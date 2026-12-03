@@ -19,7 +19,7 @@ namespace Bendrunner.Core.Score
     /// monoton saat; ornegin Time.time). Time sinifina dokunmaz.
     /// Sira onerisi her karede: flow.Tick(now) sonra RunScore.Tick(dt, speed).
     ///
-    /// Gosterge: Capacity coin ile dolar (kademeli: ilk Fever FlowCapacityCoins, her Fever'dan sonra +FlowCapacityStepCoins,
+    /// Gosterge: Capacity coin ile dolar (kademeli: ilk Fever FlowCapacityCoins, ikinci FlowCapacitySecondCoins, sonra +FlowCapacityStepCoins,
     /// en cok FlowCapacityMaxCoins; Reset'te ilk degere doner). Iki coin arasi CoinStreakGapSeconds'i asarsa seri kopar ve gosterge
     /// FlowStreakBreakKeep oranina iner; kopus basina tek sefer (bugun 1,0: gosterge korunur, sessizlikte erimez).
     /// Fever: gosterge dolunca seviye 1, FeverDurationSeconds. Fever surerken coin'ler yeniden dolum gostergesini
@@ -47,9 +47,12 @@ namespace Bendrunner.Core.Score
         /// <summary>0..1. Fever sirasinda 1 (dolu) kalir; Fever bitince ve bekleme boyunca 0.</summary>
         public float Fill01 => _fever ? 1f : (float)_coins / Capacity;
 
-        /// <summary>Bu kosuda biten/baslayan Fever sayisina gore gostergenin kapasitesi (100, 110, 115 ...).</summary>
-        public int Capacity => Math.Min(ScoreTuning.FlowCapacityCoins + ScoreTuning.FlowCapacityStepCoins * _feversThisRun,
-            ScoreTuning.FlowCapacityMaxCoins);
+        /// <summary>Bu kosuda biten/baslayan Fever sayisina gore gostergenin kapasitesi (ilk FlowCapacityCoins, sonra
+        /// FlowCapacitySecondCoins + FlowCapacityStepCoins x (n - 1), en cok FlowCapacityMaxCoins).</summary>
+        public int Capacity => _feversThisRun == 0
+            ? ScoreTuning.FlowCapacityCoins
+            : Math.Min(ScoreTuning.FlowCapacitySecondCoins + ScoreTuning.FlowCapacityStepCoins * (_feversThisRun - 1),
+                ScoreTuning.FlowCapacityMaxCoins);
 
         /// <summary>Bu kosuda baslayan Fever sayisi (Reset ile sifirlanir).</summary>
         public int FeversThisRun => _feversThisRun;

@@ -379,7 +379,7 @@ namespace Bendrunner.Tests.Chunks
                     foreach (Sample x in kv.Value)
                     {
                         foreach (CoinSpot c in x.Coins)
-                            if (++n == 100) { first = x.T + c.Z / x.Speed; break; }
+                            if (++n == Bendrunner.Core.Score.ScoreTuning.FlowCapacityCoins) { first = x.T + c.Z / x.Speed; break; }
                         if (!float.IsNaN(first)) break;
                     }
                     if (!float.IsNaN(first)) firsts.Add(first);
@@ -387,7 +387,7 @@ namespace Bendrunner.Tests.Chunks
                 firsts.Sort();
                 float sum = 0f;
                 foreach (float f in firsts) sum += f;
-                sb.AppendFormat("[COINRAPOR] izi izleyen oyuncu ({0}): 100. coin (ilk Fever) ortalama {1:0.0} sn, medyan {2:0.0} sn ({3} kosu)\n",
+                sb.AppendFormat("[COINRAPOR] izi izleyen oyuncu ({0}): ilk Fever coin'i (FlowCapacityCoins) ortalama {1:0.0} sn, medyan {2:0.0} sn ({3} kosu)\n",
                     legacy ? "eski" : "yeni", firsts.Count > 0 ? sum / firsts.Count : float.NaN, firsts.Count > 0 ? firsts[firsts.Count / 2] : float.NaN, firsts.Count);
             }
             return sb.ToString();
