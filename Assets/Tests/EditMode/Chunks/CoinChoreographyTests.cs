@@ -694,13 +694,14 @@ namespace Bendrunner.Tests.Chunks
         public void ZoneRamp_ZoneOneSingleElement_LaterZonesChain()
         {
             int multiLater = 0, z1Multi = 0, spaced = 0;
+            List<string> z1Ids = new List<string>();
             World w = Get(false);
             for (int z = 1; z <= Zones; z++)
             {
                 foreach (Sample s in w.ByZone[z])
                 {
                     int elements = Elements(s);
-                    if (z == 1 && elements > 1) z1Multi++;
+                    if (z == 1 && elements > 1) { z1Multi++; if (z1Ids.Count < 10) z1Ids.Add(s.Chunk.PatternId + "@" + s.Speed.ToString("0") + "/" + s.Entry); }
                     if (z > 1 && s.Coins.Count > 0 && SpacedRows(s.Chunk, s.Speed))
                     {
                         spaced++;
@@ -709,7 +710,7 @@ namespace Bendrunner.Tests.Chunks
                 }
             }
             TestContext.Out.WriteLine("[COIN] bolge 1 coklu oge " + z1Multi + ", bolge 2+ satirlari >= 1 sn arali parcada coklu oge " + multiLater + "/" + spaced);
-            Assert.AreEqual(0, z1Multi);
+            Assert.AreEqual(0, z1Multi, string.Join(", ", z1Ids.ToArray()));
             Assert.Greater(spaced, 10);
             Assert.GreaterOrEqual(multiLater, 0.5 * spaced);
         }
@@ -735,16 +736,21 @@ namespace Bendrunner.Tests.Chunks
             int elements = 0;
             foreach (ChunkObstacle o in s.Chunk.Obstacles)
             {
-                bool risk = false, lead = false, curve = false;
+                bool risk = false, curve = false;
                 bool hard = o.Kind == ObstacleKind.Block || o.Kind == ObstacleKind.Drop || o.Kind == ObstacleKind.MovingBlock;
+                float leadZ = float.NaN; // engelin seridinde ona kosan son coin (en az 2 kosan coin: parca basi baglantisi 1)
+                int leads = 0;
                 foreach (CoinSpot c in s.Coins)
                 {
                     if (PassabilityRules.IsJumpAction(o) && IsArcOver(c, o, s.Speed)) risk = true;
                     if (PassabilityRules.IsDuckAction(o) && IsDuckUnder(c, o)) risk = true;
-                    if (hard && c.Shift == 0f && InLane(o, c.Lane) && c.Z >= o.ZStart - 9f && c.Z < o.ZStart) lead = true;
-                    if (hard && c.Shift != 0f && c.Z >= o.ZStart - 6f && c.Z <= o.ZEnd) curve = true;
+                    if (hard && c.Shift == 0f && InLane(o, c.Lane) && c.Z >= o.ZStart - 9f && c.Z < o.ZStart) { leadZ = c.Z; leads++; }
                 }
-                if (risk || (lead && curve)) elements++;
+                // Kivrilma: kosan coin'lerden SONRA, engelden once/yaninda kaymali coin (parca basi baglantisi sayilmaz).
+                if (leads >= 2)
+                    foreach (CoinSpot c in s.Coins)
+                        if (c.Shift != 0f && c.Z > leadZ && c.Z <= o.ZEnd) curve = true;
+                if (risk || curve) elements++;
             }
             return elements;
         }

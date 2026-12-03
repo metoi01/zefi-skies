@@ -279,7 +279,7 @@ namespace Bendrunner.Core.Chunks
             }
             _rows = 0;
             _cursor = entryLane;
-            _ready = -2f * PassabilityTuning.EdgeWindowMeters; // onceki parcanin sonu (cikis penceresi + nefes) serbest
+            _ready = CellZ(0); // yaklasma parcada gorunsun; yetisilmeyen ilk oge parca basinda baglanir (Connect)
             _lastLand = float.MinValue;
             _lastArc = float.MinValue;
             _nextRhythmCell = 0;
@@ -400,6 +400,17 @@ namespace Bendrunner.Core.Chunks
             return false;
         }
 
+        // z, obs engelini icermeyen bir satirin bandinda mi?
+        private static bool InOtherBand(float z, int obs)
+        {
+            for (int r = 0; r < _rows; r++)
+            {
+                if (obs >= RowFirst[r] && obs <= RowLast[r]) continue;
+                if (z >= RowStart[r] - BandMeters && z <= RowEnd[r] + BandMeters) return true;
+            }
+            return false;
+        }
+
         private static bool InBand(float z)
         {
             for (int r = 0; r < _rows; r++)
@@ -516,7 +527,7 @@ namespace Bendrunner.Core.Chunks
                         break;
                     case ObstacleKind.High:
                     case ObstacleKind.Tunnel:
-                        if (PlanDuck(i, out p)) Consider(ref best, ref found, p, 4f, firstRow);
+                        if (PlanDuck(i, out p)) Consider(ref best, ref found, p, 4.2f, firstRow); // esitlikte egilme (yay daha sik secilebilir)
                         break;
                     case ObstacleKind.SpringPad:
                     case ObstacleKind.Ramp:
@@ -857,8 +868,9 @@ namespace Bendrunner.Core.Chunks
         private static int PlaceEscape(ChunkObstacle o, Plan p)
         {
             int last = -1;
+            // Kosan coin'ler baska bir satirin bandinda (onceki engelin yaninda, guvenli seritte) baslamaz.
             for (int k = CellAtOrAfter(p.ElemStart); k <= CellAtOrBefore(p.Pivot - 1e-3f) && k < _cells; k++)
-                if (Put(k, p.Start, ChunkDecor.CoinY)) last = k;
+                if (!InOtherBand(CellZ(k), p.Obs) && Put(k, p.Start, ChunkDecor.CoinY)) last = k;
             int c = Curve(p.Start, p.Exit, p.Pivot, p.Pivot + _v * PassabilityTuning.DefaultSwitchSeconds, EscapeCurveEnd);
             if (c > last) last = c;
             if (o.Kind == ObstacleKind.Drop)
