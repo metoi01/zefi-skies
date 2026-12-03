@@ -41,6 +41,7 @@ namespace Bendrunner.UI
 
         private ISaveStore _store;
         private SaveData _save;
+        private PowerUpInventory _inventory;
         private FlowMeter _flow;
         private RunScore _score;
         private NearMissTracker _tracker;
@@ -75,6 +76,12 @@ namespace Bendrunner.UI
         public int BestDistance { get { Ensure(); return _save.BestDistance; } }
         public bool SoundOn { get { Ensure(); return _save.SoundOn; } }
 
+        /// <summary>
+        /// Depodaki guclendiriciler ve coin cuzdani (magaza ekrani ve kosu ici kullanim icin tek sahip): Balance, Count, TryBuy,
+        /// Selected, CycleSelected, TryConsume. Kayit oturumun deposundadir; Init yeniden cagrilirsa yeniden kurulur.
+        /// </summary>
+        public PowerUpInventory Inventory { get { Ensure(); return _inventory; } }
+
         /// <summary>Son kosunun bitis nedeni: Crash (on carpma) ya da Caught (Grumbo yakaladi). Yeni kosuda Crash.</summary>
         public RunEndCause LastEndCause { get; private set; }
 
@@ -93,6 +100,7 @@ namespace Bendrunner.UI
             _store = store ?? _store ?? DefaultStore ?? new PlayerPrefsSaveStore();
             _save = new SaveData(_store);
             _save.Load();
+            _inventory = new PowerUpInventory(_store);
             if (clock != null) Clock = clock;
             _flow = new FlowMeter();
             _tracker = new NearMissTracker();

@@ -6,6 +6,8 @@ using UnityEngine;
 /// Ham Input'u okuyan TEK yer. Fare/dokunma -> PointerSample -> SwipeRecognizer; klavye -> KeyboardMapper.
 /// Komutlar CommandIssued ile yayilir; eski statik olaylar (geriye uyum) ayni komuttan turetilir.
 /// Oyun disi durumlarda (ReadyToStart, RestartingHold) yalniz Tap, Space ve Enter onemlidir.
+/// Cift dokunma (DoubleTapRecognizer) ve E tusu InputCommand.UsePowerUp verir; yalniz kosu surerken (duraklatilmamis, arayuz
+/// uzerinde degil). Ilk Tap hic gecikmez: Tap her zaman hemen yayilir, UsePowerUp ikinci dokunusun ARDINDAN eklenir.
 /// Calisma sirasi -50: girdi, PlayerController.Update'ten (0) ONCE okunur; komut ayni karede hareket eder.
 /// Parmak yatay kayarken esige varmadan PlayerEvents.LaneIntent (yalniz gorsel niyet) yayilir.
 /// </summary>
@@ -27,12 +29,14 @@ public class InputManager : MonoBehaviour
     private static readonly KeyCode[] GameplayKeys =
     {
         KeyCode.LeftArrow, KeyCode.RightArrow, KeyCode.UpArrow, KeyCode.DownArrow,
-        KeyCode.A, KeyCode.D, KeyCode.W, KeyCode.S, KeyCode.Space
+        KeyCode.A, KeyCode.D, KeyCode.W, KeyCode.S, KeyCode.Space, KeyCode.E
     };
 
     private static readonly KeyCode[] JumpHoldKeys = { KeyCode.UpArrow, KeyCode.W, KeyCode.Space };
 
     private readonly SwipeRecognizer _swipe = new SwipeRecognizer();
+    private readonly DoubleTapRecognizer _doubleTap = new DoubleTapRecognizer();
+    private bool _doubleTapFired;
     private readonly LaneIntentTracker _intent = new LaneIntentTracker();
     private bool _mouseDragging;
     private bool _pointerFromTouch;
@@ -105,6 +109,11 @@ public class InputManager : MonoBehaviour
         {
             Inject(pointerCommand);
         }
+        if (_doubleTapFired)
+        {
+            _doubleTapFired = false;
+            if (playing) Inject(InputCommand.UsePowerUp);
+        }
 
         _keyHeld = false;
         if (playing)
@@ -151,6 +160,12 @@ public class InputManager : MonoBehaviour
             _pointerJumpHeld = false;
         else if (command == InputCommand.Jump)
             _pointerJumpHeld = true;
+
+        // Cift dokunma: yalniz kosu surerken (duraklatma timeScale 0'dir, oyun durumu Playing kalir) ve dokunus arayuzde
+        // degilken (HUD rozeti/duraklat dugmesi). Kosu disinda hicbir sey hatirlanmaz: "baslat" dokunusu ikinciyle birlesmez.
+        bool armed = GameLogic._gameState == GameLogic.GameState.Playing && Time.timeScale > 0f
+                     && !(command == InputCommand.Tap && IsPointerOverUi());
+        if (_doubleTap.Feed(sample, command, armed)) _doubleTapFired = true;
 
         // Oyun sonu panelindeki dugmeye dokunmak "yeniden basla" Tap'i sayilmasin
         // (dugme zaten kendi akisini calistirir; cift yeniden baslama olur).

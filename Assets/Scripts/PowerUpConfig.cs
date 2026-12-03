@@ -9,6 +9,12 @@ public static class PowerUpConfig
     /// <summary>Miknatis: yaricap icindeki coin'ler Pufo'ya cekilir.</summary>
     public const float MagnetDuration = 7f;
 
+    /// <summary>
+    /// Depodaki guclendirici etkinlestirmeleri arasi en kisa sure (sn, gercek zaman; oneri): hizli ust uste
+    /// dokunus ikinci bir guclendiriciyi tuketmesin (PowerUpUseGate).
+    /// </summary>
+    public const double UseCooldownSeconds = 0.6;
+
     /// <summary>Cift coin: bir coin'in sayaca/kayda yazilan adedi.</summary>
     public const int CoinsDoubledCount = 2;
 

@@ -69,8 +69,8 @@ namespace Bendrunner.Tests.UI
                 Vector2 size = ((RectTransform)b.transform).sizeDelta;
                 Assert.GreaterOrEqual(Mathf.Min(size.x, size.y), 122f, b.name);
             }
-            // Oyna, Ses, Cikis (menu); Duraklat (HUD); Tekrar; Devam, Music, SFX, Ses, Menu (duraklat; kaydiricilar UiButton uzerinde)
-            Assert.AreEqual(10, count);
+            // Oyna, Ses, Cikis (menu); Duraklat + depo guclendirici rozeti (HUD); Tekrar; Devam, Music, SFX, Ses, Menu (duraklat; kaydiricilar UiButton uzerinde)
+            Assert.AreEqual(11, count);
         }
 
         [Test]

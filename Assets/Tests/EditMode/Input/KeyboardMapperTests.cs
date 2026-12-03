@@ -24,6 +24,7 @@ namespace Bendrunner.Tests.Input
         [TestCase(KeyCode.Space, InputCommand.Jump)]
         [TestCase(KeyCode.DownArrow, InputCommand.Slide)]
         [TestCase(KeyCode.S, InputCommand.Slide)]
+        [TestCase(KeyCode.E, InputCommand.UsePowerUp)] // cift dokunmanin klavye karsiligi; baska komutla cakismaz
         public void TekTus_BeklenenKomut(KeyCode key, InputCommand beklenen)
         {
             CollectionAssert.AreEqual(new[] { beklenen }, Map(key));

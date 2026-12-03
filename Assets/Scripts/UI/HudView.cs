@@ -142,6 +142,9 @@ namespace Bendrunner.UI
             _prevFeverBonuses = 0;
         }
 
+        /// <summary>Oturumun depo envanteri (PowerUpHud depo rozeti her karede buradan okur; oturum Init ile yenilense de guncel kalir).</summary>
+        internal PowerUpInventory StockInventory { get { return _session != null ? _session.Inventory : null; } }
+
         // --- Abonelikler -------------------------------------------------------
 
         private void OnEnable()
