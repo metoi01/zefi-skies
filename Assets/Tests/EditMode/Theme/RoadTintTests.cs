@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Bendrunner.Core.Visual;
+using Bendrunner.Tests.Common;
 using Bendrunner.Theme;
 using NUnit.Framework;
 using UnityEngine;
@@ -232,21 +233,29 @@ namespace Bendrunner.Tests.Theme
             for (float z = -100f; z < 100f; z += 0.7f) Assert.AreEqual(RoadTint.Band(z), RoadTint.Band(z + 40f));
         }
 
+        // Time budget per theme step (ms). Measured on the Mono editor: median 0.15 ms when the test runs alone on an idle
+        // machine, 0.30-0.32 ms on a machine that was busy the whole time, 0.27 ms inside the full EditMode run and 0.38 ms
+        // inside it with every core busy. The bound is 0.6 ms, 3.6% of a 16.6 ms frame and 4x the solo baseline: ~1.6x
+        // headroom over the worst reading seen, still fails on a real 2x slowdown of the full-run cost. The reading is the
+        // median of 41 short repetitions (12 calls, ~2 ms each) after a warm-up: a descheduled thread loses a whole scheduler
+        // slice, which spoils only the few repetitions it lands in, while long repetitions would nearly all be hit.
+        private const double ThemeStepBudgetMs = 0.60;
+
         [Test]
-        public void Apply_ThemeStep_IsCheap_UnderQuarterMillisecond()
+        public void Apply_ThemeStep_StaysWithinBudget()
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             RoadTint.Apply(ThemeData.At(0)); // ilk cagri saf tema tonlarini secer (bir kez)
             sw.Stop();
             double first = sw.Elapsed.TotalMilliseconds;
-            const int Calls = 500;
-            sw.Reset();
-            sw.Start();
-            for (int i = 0; i < Calls; i++) RoadTint.Apply(ThemeData.Lerp(ThemeData.At(i % 5), ThemeData.At(i % 5 + 1), (i % 97) / 97f));
-            sw.Stop();
-            double avg = sw.Elapsed.TotalMilliseconds / Calls;
-            TestContext.WriteLine("[ROADTINT] ilk Apply (saf tema secimi dahil, oturumda bir kez) " + first.ToString("0.0") + " ms; tema adimi ortalama " + avg.ToString("0.000") + " ms");
-            Assert.Less(avg, 0.25, "tema adimi (karisim tonu + dogrulama + kuresel yazim) < 0,25 ms");
+            int n = 0;
+            TimingProbe.Result time = TimingProbe.MedianMsPerCall(() =>
+            {
+                int i = n++;
+                RoadTint.Apply(ThemeData.Lerp(ThemeData.At(i % 5), ThemeData.At(i % 5 + 1), (i % 97) / 97f));
+            }, 50, 41, 12);
+            TestContext.WriteLine("[ROADTINT] ilk Apply (saf tema secimi dahil, oturumda bir kez) " + first.ToString("0.0") + " ms; tema adimi " + time);
+            Assert.Less(time.MedianMs, ThemeStepBudgetMs, "tema adimi (karisim tonu + dogrulama + kuresel yazim) median < " + ThemeStepBudgetMs + " ms");
             RoadTint.Apply(ThemeData.At(0));
         }
 

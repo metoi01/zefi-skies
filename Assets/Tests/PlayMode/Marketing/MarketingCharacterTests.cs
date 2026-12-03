@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Bendrunner;
 using Bendrunner.Core.Visual;
 using Bendrunner.Pufo;
@@ -12,22 +13,35 @@ using UnityEngine.TestTools;
 namespace Bendrunner.Tests.Marketing
 {
     /// <summary>
-    /// Karakter studyosu (README medyasi): kodla kurulan sade sahne (nötr duz zemin, PufoFactory + PufoLook = oyundaki yumurta),
-    /// yandan-onden kamera; oyundaki olaylar (PlayerEvents) ve ziplama/dalis balistigi PufoFeelCaptureTests gibi elle surulur.
-    /// Cikti MEDIA_FRAMES/s9_karakter/: f%05d.png (540x960, 180x320 x 3), still_*.png (1080x1920, 270x480 x 4), contact_sheet.png
-    /// (6 poz yan yana, etiketsiz, ayni zemin cizgisi). Sirasi: idle, run, jump, slide, dive, stagger.
+    /// Character studio (README media): a plain scene built in code (neutral flat ground, PufoFactory + PufoLook = the egg from the
+    /// game), side-front camera; game events (PlayerEvents) and the jump / dive ballistics are driven by hand as in PufoFeelCaptureTests.
+    /// Output in MEDIA_FRAMES/s9_character/: f%05d.ppm (540x960, 180x320 x 3), stills/*.png (1080x1920, 270x480 x 4),
+    /// contact_sheet.png (6 poses side by side, no labels, same ground line). Order: idle, run, jump, slide, dive, stagger.
+    /// The run and stagger stills are picked from a window of frames: the moment with the largest difference from the idle still
+    /// (widest stride, deepest lean), so the poses are easy to tell apart.
     /// </summary>
-    [Explicit("Grafikli kare uretir (README medyasi); yalniz elle/filtreyle: tools/capture-media.ps1")]
+    [Explicit("Writes frames with graphics (README media); run by hand or by filter only: tools/capture-media.ps1")]
     [Category("Capture")]
     public class MarketingCharacterTests
     {
         private const float Dt = 1f / 60f;
         private static readonly Color Neutral = new Color32(0xEF, 0xEA, 0xE2, 255);
-        private static readonly Vector3 Pivot = new Vector3(0f, 1.4f, 0f);
-        private static readonly Vector3 CamPos = new Vector3(-3.3f, 2.2f, 5.6f);
+        // Framing: wide and high enough for the top of a jump (hair tuft included) and the ground line.
+        private static readonly Vector3 Pivot = new Vector3(0f, 1.7f, 0f);
+        private static readonly Vector3 CamPos = new Vector3(-3.3f, 2.5f, 5.6f);
+        private const float CamFov = 35f;
         private static readonly string[] PoseNames = { "idle", "run", "jump", "slide", "dive", "stagger" };
+        // A pose should differ from idle by at least this mean per-pixel difference (0..255, inside the silhouettes).
+        private const float MinPoseDiff = 6f;
+        // Minimum distance between the character and the still's edge, in pixels of the 1080x1920 still.
+        private const int EdgeMargin = 24;
+        // At the top the margin is larger: the hair tuft floats above the head during a jump and must be inside the still too
+        // (with the old framing the tuft was outside the picture while the head itself was still 50 px from the edge).
+        private const int TopMargin = 100;
 
         private readonly List<Object> _trash = new List<Object>();
+        private readonly Dictionary<string, Texture2D> _stills = new Dictionary<string, Texture2D>();
+        private readonly Dictionary<string, float> _diffs = new Dictionary<string, float>();
         private GameObject _root;
         private Transform _player;
         private PufoRig _rig;
@@ -47,6 +61,8 @@ namespace Bendrunner.Tests.Marketing
             if (_hi != null) { _hi.Release(); Object.Destroy(_hi); }
             if (_root != null) Object.Destroy(_root);
             foreach (Object o in _trash) if (o != null) Object.Destroy(o);
+            foreach (Texture2D t in _stills.Values) if (t != null) Object.Destroy(t);
+            _stills.Clear();
             _trash.Clear();
             PlayerEvents.ClearAll();
             yield return null;
@@ -87,7 +103,7 @@ namespace Bendrunner.Tests.Marketing
             _cam.transform.SetParent(_root.transform, false);
             _cam.clearFlags = CameraClearFlags.SolidColor;
             _cam.backgroundColor = Neutral;
-            _cam.fieldOfView = 30f;
+            _cam.fieldOfView = CamFov;
             _cam.allowMSAA = false;
             _cam.nearClipPlane = 0.1f;
             _cam.farClipPlane = 80f;
@@ -105,7 +121,7 @@ namespace Bendrunner.Tests.Marketing
             return new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Point, antiAliasing = 1, useMipMap = false };
         }
 
-        // Her oyun karesinde: ziplama/dalis balistigi (oyunun 9,81 yercekimi), sonra kare sonu kaydi.
+        // Every game frame: jump / dive ballistics (the game's 9.81 gravity), then the end-of-frame recording.
         private IEnumerator Tick(int frames, System.Action each = null)
         {
             for (int i = 0; i < frames; i++)
@@ -133,7 +149,8 @@ namespace Bendrunner.Tests.Marketing
             PlayerEvents.RaiseJumped();
         }
 
-        private void Still(string name)
+        // Renders the current pose at 270x480 and returns it (the caller owns the texture).
+        private Texture2D Grab()
         {
             _cam.targetTexture = _hi;
             _cam.Render();
@@ -144,64 +161,121 @@ namespace Bendrunner.Tests.Marketing
             small.Apply();
             RenderTexture.active = prev;
             _cam.targetTexture = _lo;
+            return small;
+        }
+
+        private static bool IsCharacter(Color32 c)
+        {
+            Color32 bg = Neutral;
+            return Mathf.Abs(c.r - bg.r) + Mathf.Abs(c.g - bg.g) + Mathf.Abs(c.b - bg.b) >= 9;
+        }
+
+        // Mean per-pixel difference (0..255) between two stills, over the pixels where either one shows the character.
+        private static float MeanDiff(Texture2D a, Texture2D b)
+        {
+            Color32[] pa = a.GetPixels32(), pb = b.GetPixels32();
+            long sum = 0;
+            int n = 0;
+            for (int i = 0; i < pa.Length; i++)
+            {
+                if (!IsCharacter(pa[i]) && !IsCharacter(pb[i])) continue;
+                n++;
+                sum += Mathf.Abs(pa[i].r - pb[i].r) + Mathf.Abs(pa[i].g - pb[i].g) + Mathf.Abs(pa[i].b - pb[i].b);
+            }
+            return n == 0 ? 0f : sum / (3f * n);
+        }
+
+        // Still of the current moment.
+        private void Still(string name)
+        {
+            Texture2D t = Grab();
+            _stills[name] = t;
+            _diffs[name] = name == "idle" ? 0f : MeanDiff(_stills["idle"], t);
+            Debug.Log("[MKT] still " + name + " (difference from idle " + _diffs[name].ToString("0.0") + ")");
+        }
+
+        // Plays `frames` game frames and keeps the moment with the largest difference from idle as the still and the poster mark.
+        private IEnumerator BestStill(string name, int frames)
+        {
+            Texture2D best = null;
+            float bestDiff = -1f;
+            int bestIndex = 0;
+            for (int i = 0; i < frames; i++)
+            {
+                yield return Tick(1);
+                Texture2D g = Grab();
+                float d = MeanDiff(_stills["idle"], g);
+                if (d > bestDiff)
+                {
+                    if (best != null) Object.Destroy(best);
+                    best = g;
+                    bestDiff = d;
+                    bestIndex = _rec.Captured - 1;
+                }
+                else Object.Destroy(g);
+            }
+            _stills[name] = best;
+            _diffs[name] = bestDiff;
+            _rec.Marks[name] = bestIndex;
+            Debug.Log("[MKT] still " + name + " (difference from idle " + bestDiff.ToString("0.0") + ")");
+        }
+
+        // 4x nearest-neighbour upscale of a 270x480 still to 1080x1920, written as PNG.
+        private void SaveStill(string dir, string name, Texture2D small)
+        {
             const int K = 4;
-            int W = _hi.width * K, H = _hi.height * K;
+            int W = small.width * K, H = small.height * K;
             var big = new Texture2D(W, H, TextureFormat.RGB24, false);
             Color32[] src = small.GetPixels32();
             var dst = new Color32[W * H];
             for (int y = 0; y < H; y++)
                 for (int x = 0; x < W; x++)
                 {
-                    Color32 c = src[(y / K) * _hi.width + x / K];
+                    Color32 c = src[(y / K) * small.width + x / K];
                     dst[y * W + x] = new Color32(c.r, c.g, c.b, 255);
                 }
             big.SetPixels32(dst);
             big.Apply();
-            string dir = Path.Combine(MarketingRecorder.Root, "s9_karakter", "stills");
-            Directory.CreateDirectory(dir);
             File.WriteAllBytes(Path.Combine(dir, name + ".png"), big.EncodeToPNG());
-            Object.Destroy(small);
             Object.Destroy(big);
-            Debug.Log("[MKT] still " + name);
         }
 
         [UnityTest, Timeout(1800000)]
         public IEnumerator Character()
         {
-            string outDir = Path.Combine(MarketingRecorder.Root, "s9_karakter");
+            string outDir = Path.Combine(MarketingRecorder.Root, "s9_character");
             Directory.CreateDirectory(outDir);
             string stills = Path.Combine(outDir, "stills");
             Directory.CreateDirectory(stills);
             foreach (string f in Directory.GetFiles(stills, "*.png")) File.Delete(f);
             Time.captureDeltaTime = Dt;
             Build();
-            _rec = new MarketingRecorder("s9_karakter");
+            _rec = new MarketingRecorder("s9_character");
             _rec.AttachCamera(_cam, _lo);
             yield return null;
             yield return null;
             _rig.SetState(PufoState.Idle);
 
-            // 1) durus (1,8 sn; goz kirpma / bakinma dogal)
+            // 1) standing (1.8 s; blinking and looking around happen on their own)
             yield return Tick(60);
             Still("idle");
             _rec.Mark("idle");
             yield return Tick(48);
 
-            // 2) kosu (2,2 sn)
+            // 2) running (2.2 s); the still is the frame of the widest stride
             _rig.SetState(PufoState.Run);
-            yield return Tick(70);
-            Still("run");
-            _rec.Mark("run");
-            yield return Tick(62);
+            yield return Tick(20);
+            yield return BestStill("run", 60);
+            yield return Tick(50);
 
-            // 3) ziplama: tepede still (v = 6, tepe ~0,61 sn)
+            // 3) jump: still at the top (v = 6, top at about 0.61 s)
             Jump();
             yield return Tick(37);
             Still("jump");
             _rec.Mark("jump");
             yield return Tick(90);
 
-            // 4) kayma
+            // 4) slide
             PlayerEvents.RaiseSlid();
             yield return Tick(34);
             Still("slide");
@@ -210,7 +284,7 @@ namespace Bendrunner.Tests.Marketing
             PlayerEvents.RaiseSlideEnded();
             yield return Tick(70);
 
-            // 5) dalis: ziplayip havada egilme
+            // 5) dive: jump, then crouch in mid-air
             Jump();
             yield return Tick(14);
             PlayerEvents.RaiseSlid();
@@ -223,25 +297,30 @@ namespace Bendrunner.Tests.Marketing
             PlayerEvents.RaiseSlideEnded();
             yield return Tick(80);
 
-            // 6) sersemleme: yalpa
+            // 6) stagger: sway; the still is the frame of the deepest lean
             _rig.Stagger(1f);
-            yield return Tick(14);
-            Still("stagger");
-            _rec.Mark("stagger");
-            yield return Tick(70);
+            yield return BestStill("stagger", 45);
+            yield return Tick(40);
             _rig.Stagger(-1f, 0.5f);
             yield return Tick(60);
             _rig.SetState(PufoState.Idle);
             yield return Tick(40);
 
+            foreach (string name in PoseNames) SaveStill(stills, name, _stills[name]);
+            var report = new StringBuilder("[MKT] pose difference from idle:");
+            foreach (string name in PoseNames) report.Append(' ').Append(name).Append(' ').Append(_diffs[name].ToString("0.0"));
+            Debug.Log(report.ToString());
             SaveContactSheet(outDir);
             int n = _rec.Finalize(0, _rec.Captured - 1, _rec.Marks["run"],
-                "karakter studyosu: nötr zemin, kodla kurulan sahne; ziplama/dalis balistigi elle (PufoFeelCaptureTests gibi)");
-            Debug.Log("[MKT] s9_karakter: " + n + " kare");
+                "character studio: neutral ground, scene built in code; jump / dive ballistics driven by hand (as in PufoFeelCaptureTests)");
+            Debug.Log("[MKT] s9_character: " + n + " frames");
             Assert.IsTrue(File.Exists(Path.Combine(outDir, "contact_sheet.png")));
+            Assert.GreaterOrEqual(_diffs["run"], MinPoseDiff, "run pose is too close to idle");
+            Assert.GreaterOrEqual(_diffs["stagger"], MinPoseDiff, "stagger pose is too close to idle");
         }
 
-        // 6 still'in birlesik sinirlayici kutusu (zemin rengi disi) kirpilir, yan yana dizilir; etiket yok.
+        // The combined bounding box of the six stills (everything but the ground colour) is cropped and the poses are placed side
+        // by side; no labels. Also checks that no pose touches the edge of its still (nothing cut off).
         private void SaveContactSheet(string outDir)
         {
             var imgs = new Texture2D[PoseNames.Length];
@@ -252,15 +331,21 @@ namespace Bendrunner.Tests.Marketing
                 imgs[i].LoadImage(File.ReadAllBytes(Path.Combine(outDir, "stills", PoseNames[i] + ".png")));
                 Color32[] px = imgs[i].GetPixels32();
                 int w = imgs[i].width, h = imgs[i].height;
-                Color32 bg = Neutral;
+                int pMinX = int.MaxValue, pMinY = int.MaxValue, pMaxX = -1, pMaxY = -1;
                 for (int y = 0; y < h; y++)
                     for (int x = 0; x < w; x++)
                     {
-                        Color32 c = px[y * w + x];
-                        if (Mathf.Abs(c.r - bg.r) + Mathf.Abs(c.g - bg.g) + Mathf.Abs(c.b - bg.b) < 9) continue;
-                        if (x < minX) minX = x; if (x > maxX) maxX = x;
-                        if (y < minY) minY = y; if (y > maxY) maxY = y;
+                        if (!IsCharacter(px[y * w + x])) continue;
+                        if (x < pMinX) pMinX = x; if (x > pMaxX) pMaxX = x;
+                        if (y < pMinY) pMinY = y; if (y > pMaxY) pMaxY = y;
                     }
+                if (pMinX < minX) minX = pMinX; if (pMaxX > maxX) maxX = pMaxX;
+                if (pMinY < minY) minY = pMinY; if (pMaxY > maxY) maxY = pMaxY;
+                Debug.Log("[MKT] pose " + PoseNames[i] + " bounds x " + pMinX + ".." + pMaxX + " y " + pMinY + ".." + pMaxY + " of " + w + "x" + h);
+                Assert.GreaterOrEqual(pMinX, EdgeMargin, PoseNames[i] + " is cut off on the left");
+                Assert.LessOrEqual(pMaxY, h - 1 - TopMargin, PoseNames[i] + " has no room for the hair tuft at the top");
+                Assert.LessOrEqual(pMaxX, w - 1 - EdgeMargin, PoseNames[i] + " is cut off on the right");
+                Assert.GreaterOrEqual(pMinY, EdgeMargin, PoseNames[i] + " is cut off at the bottom");
             }
             const int pad = 48;
             int cw = (maxX - minX + 1) + 2 * pad, ch = (maxY - minY + 1) + 2 * pad;

@@ -12,12 +12,13 @@ using UnityEngine;
 namespace Bendrunner.Tests.Marketing
 {
     /// <summary>
-    /// README medyasi icin kare kaydedici (docs/media; uretim araci, oyun kodu degil). Oyunun dusuk cozunurluklu
-    /// RenderTexture'i (PixelRenderer) tamsayi katiyla en-yakin-komsu buyutulur (540x960 = 180x320 x 3: piksel stili korunur),
-    /// arayuz ayri kamerayla ustune biner (ChaserCaptureTests ile ayni yontem). Oyun 1/60 sn adimlarla (Time.captureDeltaTime)
-    /// ilerler; her ikinci kare PNG olur: 30 fps, gercek hiz. Kareler MEDIA_FRAMES ((varsayilan <proje>/Logs/media-frames))
-    /// altinda &lt;senaryo&gt;/raw/r%05d.png; Finalize secilen aralagi &lt;senaryo&gt;/f%05d.png yapar (repoya girmez).
-    /// Ses yok: AudioListener.volume = 0.
+    /// Frame recorder for the README media (docs/media; a production tool, not game code). The game's low-resolution
+    /// RenderTexture (PixelRenderer) is scaled up by an integer factor with nearest-neighbour filtering (540x960 = 180x320 x 3,
+    /// so the pixel look is kept) and the UI is drawn on top by a separate camera (same method as ChaserCaptureTests).
+    /// The game advances in 1/60 s steps (Time.captureDeltaTime); every second frame is written as an uncompressed PPM
+    /// (P6): 30 fps at real speed. Frames go to MEDIA_FRAMES (default: &lt;project&gt;/Logs/media-frames), in
+    /// &lt;scenario&gt;/raw/r%05d.ppm; Finalize moves the chosen range to &lt;scenario&gt;/f%05d.ppm (never committed).
+    /// No sound: AudioListener.volume = 0.
     /// </summary>
     public sealed class MarketingRecorder
     {
@@ -39,19 +40,26 @@ namespace Bendrunner.Tests.Marketing
         public string RawDir { get; }
         public string OutDir { get; }
 
-        /// <summary>Her kac oyun karesinde bir PNG (2: 60 -&gt; 30 fps).</summary>
+        /// <summary>Game frames per written frame (2: 60 -&gt; 30 fps).</summary>
         public int Every = 2;
 
-        /// <summary>Yazilan PNG sayisi (sonraki kare indeksi).</summary>
+        /// <summary>Number of frames written (index of the next frame).</summary>
         public int Captured { get; private set; }
 
-        /// <summary>Oyun karesi sayaci (Frame cagrilari).</summary>
+        /// <summary>Game frame counter (number of Frame calls).</summary>
         public int SimFrames { get; private set; }
 
-        /// <summary>Kayan pencere: &gt; 0 iken son N PNG tutulur, eskileri silinir (tetik bekleyen senaryolar). Hold() kapatir.</summary>
+        /// <summary>Rolling window: while &gt; 0 only the last N frames are kept and older ones are deleted (scenarios that wait for a trigger). Hold() turns it off.</summary>
         public int RollingKeep;
 
-        /// <summary>Hala diskte duran ilk kare indeksi.</summary>
+        /// <summary>
+        /// Vertical lens shift of the world camera, in normalized device units (0.3 = content moves up by 15 % of the frame height).
+        /// Applied only while rendering a recorded frame, so game logic keeps using the normal projection. Used where the
+        /// game's own framing cuts off the subject (the chaser peeks in from the bottom edge).
+        /// </summary>
+        public float LensShiftY;
+
+        /// <summary>Index of the first frame still on disk.</summary>
         public int FirstKept { get; private set; }
 
         public readonly Dictionary<string, int> Marks = new Dictionary<string, int>();
@@ -85,7 +93,7 @@ namespace Bendrunner.Tests.Marketing
             foreach (string f in Directory.GetFiles(dir, pattern)) File.Delete(f);
         }
 
-        /// <summary>Piksel boru hattini ve (varsa) arayuzu kayda hazirlar. Sahne degisince yeniden cagrilir.</summary>
+        /// <summary>Prepares the pixel pipeline and (if given) the UI for recording. Called again after a scene change.</summary>
         public void Attach(PixelRenderer pixel, SkyController sky, UiRoot ui)
         {
             ReleaseCamera();
@@ -113,7 +121,7 @@ namespace Bendrunner.Tests.Marketing
             ui.Canvas.planeDistance = 1f;
         }
 
-        /// <summary>Piksel boru hattisiz kaynak (karakter studyosu): kamera dusuk cozunurluklu RT'ye cizer, arayuz yok.</summary>
+        /// <summary>Source without the pixel pipeline (character studio): the camera draws into a low-resolution RT, no UI.</summary>
         public void AttachCamera(Camera cam, RenderTexture rt)
         {
             ReleaseCamera();
@@ -123,7 +131,7 @@ namespace Bendrunner.Tests.Marketing
             _customRt = rt;
         }
 
-        /// <summary>Arayuzu karelerden cikarir (karakter sahnesi gibi).</summary>
+        /// <summary>Removes the UI from the frames (as in the character scene).</summary>
         public void DetachUi()
         {
             _ui = null;
@@ -148,8 +156,8 @@ namespace Bendrunner.Tests.Marketing
         }
 
         /// <summary>
-        /// Bir oyun karesi bekler. PNG, o karenin LateUpdate'inde (en gec calisma sirasi: kamera, Pufo, efektler oturmus) yazilir;
-        /// WaitForEndOfFrame batchmode'da hic donmedigi icin kullanilmaz.
+        /// Waits one game frame. The image is written in that frame's LateUpdate (latest execution order: camera, character and
+        /// effects have settled); WaitForEndOfFrame is not used because it never fires in batch mode.
         /// </summary>
         public IEnumerator Frame()
         {
@@ -177,9 +185,9 @@ namespace Bendrunner.Tests.Marketing
                 Pace();
             }
 
-            // Arayuz yaylari Time.unscaledDeltaTime ile ilerler (captureDeltaTime onu degistirmez): kareler gercek 1/60 sn'de
-            // akmazsa arayuz hareketi oyundan hizli ya da yavas gorunur. Her kare 1/60 sn'ye tamamlanir (sabit takvim, kisa
-            // asimlar sonraki karede kapanir).
+            // UI springs advance with Time.unscaledDeltaTime (captureDeltaTime does not change it): if frames do not take a real
+            // 1/60 s, UI motion looks faster or slower than the game. Every frame is padded to 1/60 s on a fixed schedule
+            // (short overruns are made up in the following frames).
             private void Pace()
             {
                 double now = _sw.Elapsed.TotalSeconds;
@@ -201,14 +209,14 @@ namespace Bendrunner.Tests.Marketing
             if (unscaledDt > _dtMax) _dtMax = unscaledDt;
         }
 
-        /// <summary>Gercek zaman kare suresi ozeti (ms): arayuz hizi oyunla ayni mi? Ortalama ~16,7 beklenir.</summary>
+        /// <summary>Real frame time summary (ms): does the UI run at game speed? An average of about 16.7 is expected.</summary>
         public string DtStats()
         {
             int n = Math.Max(1, _dtCount - 5);
-            return "unscaledDeltaTime ortalama " + (_dtSum / n * 1000.0).ToString("0.0") + " ms, en buyuk " + (_dtMax * 1000f).ToString("0.0") + " ms (" + n + " kare)";
+            return "unscaledDeltaTime average " + (_dtSum / n * 1000.0).ToString("0.0") + " ms, max " + (_dtMax * 1000f).ToString("0.0") + " ms (" + n + " frames)";
         }
 
-        // Scene yuklenince yok olur; Frame her cagrida kontrol eder.
+        // Destroyed on scene load; Frame checks it on every call.
         private Gate _gate;
 
         private void EnsureGate()
@@ -219,7 +227,7 @@ namespace Bendrunner.Tests.Marketing
             _gate.Owner = this;
         }
 
-        /// <summary>n oyun karesi; her birinden once perFrame (bot adimi). false donerse erken biter.</summary>
+        /// <summary>n game frames; perFrame (the bot step) runs before each one. Ends early if it returns false.</summary>
         public IEnumerator Run(int simFrames, Func<bool> perFrame = null)
         {
             for (int i = 0; i < simFrames; i++)
@@ -229,13 +237,13 @@ namespace Bendrunner.Tests.Marketing
             }
         }
 
-        /// <summary>Su anki PNG indeksini adla isaretler (olay ani).</summary>
+        /// <summary>Marks the current frame index with a name (moment of an event).</summary>
         public void Mark(string name)
         {
             Marks[name] = Math.Max(0, Captured - 1);
         }
 
-        /// <summary>Kayan pencereyi durdurur: bundan sonraki kareler (ve ilk kalan N) saklanir.</summary>
+        /// <summary>Stops the rolling window: later frames (and the N kept so far) are kept.</summary>
         public void Hold()
         {
             RollingKeep = 0;
@@ -247,11 +255,20 @@ namespace Bendrunner.Tests.Marketing
             RenderTexture world = _pixel != null ? _pixel.Texture : _customRt;
             if (cam == null || world == null) return;
             if (Captured < 3)
-                Debug.Log("[MKT] " + Scenario + " kare " + Captured + ": deltaTime " + Time.deltaTime.ToString("0.0000") + " unscaledDeltaTime "
+                Debug.Log("[MKT] " + Scenario + " frame " + Captured + ": deltaTime " + Time.deltaTime.ToString("0.0000") + " unscaledDeltaTime "
                           + Time.unscaledDeltaTime.ToString("0.0000"));
             EnsureOut();
+            bool shifted = LensShiftY != 0f && _pixel != null;
+            if (shifted)
+            {
+                cam.ResetProjectionMatrix();
+                Matrix4x4 m = cam.projectionMatrix;
+                m[1, 2] -= LensShiftY;
+                cam.projectionMatrix = m;
+            }
             cam.Render();
-            // GPU'da birlestirme: dunya RT'si (Point) tamsayi katiyla cikis RT'sine, arayuz kamerasi dogrudan onun uzerine.
+            if (shifted) cam.ResetProjectionMatrix();
+            // Compose on the GPU: world RT (point filtered) to the output RT by an integer factor, UI camera drawn straight on top.
             Graphics.Blit(world, _outRt);
             if (_ui != null && _uiCam != null)
             {
@@ -285,7 +302,8 @@ namespace Bendrunner.Tests.Marketing
             for (int i = 0; i < header.Length; i++) _buf[i] = (byte)header[i];
         }
 
-        // PPM (P6): sikistirmasiz, hizli yazilir (kare suresi 1/60 sn'i asmasin); ffmpeg dogrudan okur. Doku satirlari alttan ustedir, PPM ustten.
+        // PPM (P6): uncompressed and fast to write (a frame must not take longer than 1/60 s); ffmpeg reads it directly.
+        // Texture rows run bottom to top, PPM rows top to bottom.
         private void WritePpm(string path)
         {
             NativeArray<byte> raw = _rgb.GetRawTextureData<byte>();
@@ -302,14 +320,14 @@ namespace Bendrunner.Tests.Marketing
         }
 
         /// <summary>
-        /// [from, to] aralikli ham kareleri f00001.png... olarak OutDir'e tasir (aralik diskte kalanlara kisilir), kalan ham
-        /// kareleri siler, meta.txt yazar (kare sayisi, fps, poster = posterIndex ham indeksi). Donus: son kare sayisi.
+        /// Moves the raw frames in [from, to] to f00001.ppm... in OutDir (the range is clamped to what is still on disk), deletes
+        /// the remaining raw frames and writes meta.txt (frame count, fps, poster = raw index posterIndex). Returns the final frame count.
         /// </summary>
         public int Finalize(int from, int to, int posterIndex, params string[] notes)
         {
             from = Math.Max(from, FirstKept);
             to = Math.Min(to, Captured - 1);
-            if (to < from) throw new InvalidOperationException(Scenario + ": bos aralik " + from + ".." + to);
+            if (to < from) throw new InvalidOperationException(Scenario + ": empty range " + from + ".." + to);
             DeleteFiles(OutDir, "f*.ppm");
             int n = 0;
             for (int i = from; i <= to; i++)

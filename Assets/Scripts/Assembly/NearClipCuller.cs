@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Bendrunner.Core.Chunks;
 using Bendrunner.World;
 using UnityEngine;
 
@@ -10,6 +11,7 @@ namespace Bendrunner.Wiring
     /// Cull Back + ters kabuk kontur Cull Front. Yakin duzlem nesneyi kesince on yuzler kirpilir; engelde kabugun
     /// ici Ink renginde dev bir dikdortgen, coin'de dev sari yarim disk olarak kalir (Fever ekran goruntusunde gorulen).
     /// Duzleme degen nesne oyuncunun ~3 m gerisindedir; yalniz Renderer kapanir (collider/oyun ayni).
+    /// Vagonlar haric: tek pasli kontursuz malzemeleri kesilince kabuk birakmaz ve oyuncu ustlerinde kosarken gorunur kalmalidir.
     ///
     /// Coin/guclendirici Renderer'larini toplama mantigi da yonetir (PickupVisibility): burada AYRI bir
     /// "cullHidden" kaydi tutulur ve gorunurluk = !Collected &amp;&amp; !cullHidden. Kirpmadan cikan nesne yalniz
@@ -121,10 +123,21 @@ namespace Bendrunner.Wiring
             Renderer[] rs;
             if (!_renderers.TryGetValue(go, out rs))
             {
-                rs = go.GetComponentsInChildren<Renderer>(true);
+                rs = IsWagon(go) ? NoRenderers : go.GetComponentsInChildren<Renderer>(true);
                 _renderers[go] = rs;
             }
             return rs;
+        }
+
+        private static readonly Renderer[] NoRenderers = new Renderer[0];
+
+        // Vagon kirpilmaz: tek pasli kontursuz malzeme (WagonFactory.Material), kesilince Ink kabugu birakmaz. Ustelik uzundur:
+        // kamera rampa basini gecince sinir kutusunun en yakin kosesi yakin duzlemin gerisine duser ve oyuncu guvertedeyken
+        // butun vagon gizlenirdi. Havuz nesnesinin turu degismez (ObstacleInfo.Kind), bu yuzden karar onbellege alinir.
+        private static bool IsWagon(GameObject go)
+        {
+            ObstacleInfo info = go.GetComponent<ObstacleInfo>();
+            return info != null && info.Kind == ObstacleKind.Wagon;
         }
 
         /// <summary>Kutunun kameraya en yakin kosesinin bakis yonundeki derinligi (m).</summary>

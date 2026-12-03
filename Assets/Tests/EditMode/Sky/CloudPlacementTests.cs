@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Bendrunner.Sky;
+using Bendrunner.Tests.Common;
 using Bendrunner.World;
 using NUnit.Framework;
 using UnityEngine;
@@ -161,7 +162,9 @@ namespace Bendrunner.Tests.Sky
             }
         }
 
-        private static Report Run(int biome, int seed, float speedMin, float speedMax, Cam cam = Cam.Sway1m, int samples = Samples)
+        // frameBestMs (optional, one slot per frame after the 120-frame warm-up): keeps the cheapest Advance time seen for each
+        // frame across repeated, identical runs, so the cost test can discard time the OS spent running something else.
+        private static Report Run(int biome, int seed, float speedMin, float speedMax, Cam cam = Cam.Sway1m, int samples = Samples, double[] frameBestMs = null)
         {
             var report = new Report(0);
             var world = new SyntheticWorld(seed * 13 + biome, biome);
@@ -193,7 +196,11 @@ namespace Bendrunner.Tests.Sky
                     long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     sim.Advance(Dt, speed, world.Origin);
                     double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                    if (frame > 120) ms99.Add(ms); // ilk 2 sn JIT isinmasi sayilmaz
+                    if (frame > 120) // ilk 2 sn JIT isinmasi sayilmaz
+                    {
+                        ms99.Add(ms);
+                        if (frameBestMs != null && ms < frameBestMs[frame - 121]) frameBestMs[frame - 121] = ms;
+                    }
                     for (int i = 0; i < prevFade.Length; i++)
                     {
                         CloudSim.Cloud c = sim.Clouds[i];
@@ -556,15 +563,35 @@ namespace Bendrunner.Tests.Sky
             public void Collect(List<CloudBlocker> into) { into.Add(_b); }
         }
 
-        // C2: yerlesim ve dogrulama maliyeti kareler arasina yayilir. Duvar saati yuke duyarli (sakin kosuda p99 ~0,3-0,5 ms,
-        // yuk altinda 1,7 ms gordu): tek en kotu kare yerine p99 olculur, esik 1,5 ms (Mono Editor; oyuncu derlemesi hizli).
+        // C2: placement and validation cost is spread across frames. Wall clock is load sensitive (one busy run saw a single
+        // p99 of 1.7 ms), and a p99 is exactly the statistic a descheduled thread spoils. Each run is deterministic, so it is
+        // replayed 3 times and every frame keeps its CHEAPEST time (time the OS spent on another process shows up in one
+        // replay, not in all three); the p99 is taken over those per-frame minimums. The 10 runs (5 biomes x 2 seeds) each
+        // yield such a p99 and the MEDIAN of them is judged: a real slowdown moves every replay of every run, noise does not.
+        // Measured on the Mono editor: the worst single p99 was 0.12-0.14 ms on an idle machine. The budget 0.5 ms is ~4x that
+        // (3% of a 16.6 ms frame); it is wider than the 3x of the mean-cost tests because p99 is a tail statistic.
+        private const double AdvanceP99BudgetMs = 0.5;
+        private const int AdvanceReplays = 3;
+
         [Test]
-        public void Advance_P99FrameCost_IsSmall()
+        public void Advance_P99FrameCost_StaysWithinBudget()
         {
-            double worst = 0.0;
-            for (int biome = 0; biome < 5; biome++) worst = System.Math.Max(worst, Total(biome, 8f, 30f, Cam.LaneChanges, 2, 30).Seconds);
-            Debug.Log("[CLOUD-COST] p99 Advance (ms): " + worst.ToString("0.00"));
-            Assert.Less(worst, 1.5, "p99 Advance " + worst + " ms");
+            const int Sampled = 30;
+            var p99 = new List<double>();
+            for (int biome = 0; biome < 5; biome++)
+                for (int seed = 0; seed < 2; seed++)
+                {
+                    var best = new double[Sampled * Mathf.RoundToInt(SampleSeconds / Dt)];
+                    for (int i = 0; i < best.Length; i++) best[i] = double.MaxValue;
+                    for (int replay = 0; replay < AdvanceReplays; replay++) Run(biome, seed, 8f, 30f, Cam.LaneChanges, Sampled, best);
+                    var costs = new List<double>(best.Length);
+                    foreach (double ms in best) if (ms != double.MaxValue) costs.Add(ms); // the last 121 slots are never filled: warm-up frames are not stored, so slot 0 is frame 121
+                    costs.Sort();
+                    p99.Add(costs[(int)(costs.Count * 0.99)]);
+                }
+            double median = TimingProbe.Median(p99);
+            Debug.Log("[CLOUD-COST] p99 Advance (ms): median " + median.ToString("0.000") + ", worst " + System.Linq.Enumerable.Max(p99).ToString("0.000"));
+            Assert.Less(median, AdvanceP99BudgetMs, "median p99 Advance " + median + " ms");
         }
 
         // Hareketsiz bakimda (ReducedMotion) yer bulamayan bulut her karede 24 aday denemez: 0,2 sn'de bir dener.
