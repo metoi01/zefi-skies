@@ -22,12 +22,12 @@ namespace Bendrunner.Core.Score
 
         // --- Flow / Fever (yapimci ayarlar) ---
         // Denge (bot coin dizileriyle olculdu; FeverBalanceTests): guclu bot ~5 coin/sn topluyor,
-        // seriler cok uzun (medyan 60-100 coin). Kademeli kapasite: ilk Fever FlowCapacityCoins (85), ikinci
+        // seriler cok uzun (medyan 60-100 coin). Kademeli kapasite: ilk Fever FlowCapacityCoins (75), ikinci
         // FlowCapacitySecondCoins (110), sonra her Fever'da +FlowCapacityStepCoins (10), en cok FlowCapacityMaxCoins (115):
-        // 85, 110, 115. Olumde / yeni kosuda ilk degere doner. Ilk kapasite 100 -> 85: coin koreografisinde coin'ler risk
+        // 75, 110, 115. Olumde / yeni kosuda ilk degere doner. Ilk kapasite 100 -> 75: coin koreografisinde coin'ler risk
         // yolunda (yay, kacis); coin izleyen botla ilk Fever 100'de hedefin (15-35 sn) disinda kaldi (FeverBalanceTests).
         // Hedef (bot olcumu): tipik oyuncu (coin %50) ilk Fever ~35-60 sn, guclu oyuncu 15-35 sn; Fever'da <= %30, aralik >= 25 sn.
-        public const int FlowCapacityCoins = 85;           // ilk Fever icin coin sayisi
+        public const int FlowCapacityCoins = 75;           // ilk Fever icin coin sayisi
         public const int FlowCapacitySecondCoins = 110;    // ikinci Fever icin coin sayisi
         public const int FlowCapacityStepCoins = 10;       // her Fever'dan sonra kapasite artisi
         public const int FlowCapacityMaxCoins = 115;       // kapasite tavani

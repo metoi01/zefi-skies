@@ -23,7 +23,7 @@ namespace Bendrunner.Tests.Fever
     ///     Guclu botta ilk Fever ortalamasi 15-35 sn. Sira atlayan bot (coin siralarinin %50'si; atlanan sira seriyi koparir):
     ///     ilk Fever her tohumda &lt;= 90 sn, en az 2/3 tohumda &lt;= 70 sn. Cok zayif bot (siralarin %25'i): her tohumda ilk Fever
     ///     &lt;= 180 sn. Hepsinde Fever'da gecen oran &lt;= %30. [FEVER-BAL] satirlari.
-    ///     Ilk Fever kapasitesi ScoreTuning.FlowCapacityCoins (85; koreografiyle 100'de guclu bot ilk Fever'i 35,8 sn).
+    ///     Ilk Fever kapasitesi ScoreTuning.FlowCapacityCoins (75; koreografiyle 100'de guclu bot ilk Fever'i 35,8 sn).
     ///     Model notu: bot izinden olcum; gercek oyuncu verisi yok.
     /// </summary>
     public class FeverBalanceTests
