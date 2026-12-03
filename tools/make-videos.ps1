@@ -51,7 +51,7 @@ $table = [ordered]@{
     's3_fever'          = @{ Name = 'fever';          Gif = $false }
     's4_slide_dive'     = @{ Name = 'slide-dive';     Gif = $false }
     's5_plane_drop'     = @{ Name = 'plane-drop';     Gif = $false }
-    's6_wagon_mint'     = @{ Name = 'wagon';          Gif = $true }
+    's6_wagon_mint'     = @{ Name = 'wagon';          Gif = $true;  Loop = 8 }
     's7_grumbo'         = @{ Name = 'grumbo';         Gif = $true }
     's8_biome_tour'     = @{ Name = 'biome-tour';     Gif = $true }
     's9_character'      = @{ Name = 'character';      Gif = $false }
