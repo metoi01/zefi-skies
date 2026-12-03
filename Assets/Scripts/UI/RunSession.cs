@@ -79,10 +79,16 @@ namespace Bendrunner.UI
         /// <summary>Bu kosuda uygulanan sersemleme cezasi sayisi (test/izleme).</summary>
         public int StumblePenalties { get; private set; }
 
+        /// <summary>
+        /// Depo verilmeden kurulan oturumlarin kullanacagi depo (null: PlayerPrefs). Yalniz testler icin: UiRoot.Build
+        /// oturumu kendisi kurar, test bu sayede gercek kayda dokunmadan bellek deposu verebilir.
+        /// </summary>
+        public static ISaveStore DefaultStore { get; set; }
+
         /// <summary>Depoyu ve saati (isteyerek) verir; sayaclari sifirlar. Birden fazla cagri guvenli.</summary>
         public void Init(ISaveStore store = null, Func<double> clock = null)
         {
-            _store = store ?? _store ?? new PlayerPrefsSaveStore();
+            _store = store ?? _store ?? DefaultStore ?? new PlayerPrefsSaveStore();
             _save = new SaveData(_store);
             _save.Load();
             if (clock != null) Clock = clock;

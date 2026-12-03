@@ -23,10 +23,16 @@ namespace Bendrunner.Tests.UI
         [TearDown]
         public void TearDown()
         {
-            if (_root != null) Object.DestroyImmediate(_root.gameObject);
-            GameObject es = GameObject.Find("EventSystem");
-            if (es != null) Object.DestroyImmediate(es);
-            _prefs.End();
+            try
+            {
+                if (_root != null) Object.DestroyImmediate(_root.gameObject);
+                GameObject es = GameObject.Find("EventSystem");
+                if (es != null) Object.DestroyImmediate(es);
+            }
+            finally
+            {
+                _prefs.End();
+            }
         }
 
         [Test]

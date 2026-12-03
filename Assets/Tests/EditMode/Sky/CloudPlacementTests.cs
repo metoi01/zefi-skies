@@ -585,7 +585,7 @@ namespace Bendrunner.Tests.Sky
                     for (int i = 0; i < best.Length; i++) best[i] = double.MaxValue;
                     for (int replay = 0; replay < AdvanceReplays; replay++) Run(biome, seed, 8f, 30f, Cam.LaneChanges, Sampled, best);
                     var costs = new List<double>(best.Length);
-                    foreach (double ms in best) if (ms != double.MaxValue) costs.Add(ms); // the 120 warm-up frames are never filled
+                    foreach (double ms in best) if (ms != double.MaxValue) costs.Add(ms); // the last 121 slots are never filled: warm-up frames are not stored, so slot 0 is frame 121
                     costs.Sort();
                     p99.Add(costs[(int)(costs.Count * 0.99)]);
                 }

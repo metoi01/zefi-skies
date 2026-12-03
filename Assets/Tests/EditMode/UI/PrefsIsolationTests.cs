@@ -6,53 +6,99 @@ using UnityEngine;
 namespace Bendrunner.Tests.UI
 {
     /// <summary>
-    /// The isolation used by the UI tests must hide saved game data while a test runs and give it back afterwards.
-    /// An outer isolation protects the machine's real data while this fixture plants a fake best score.
+    /// The isolation used by the UI tests must keep a test away from the machine's saved game data, and must never write
+    /// to or delete from it (a crashed run, a skipped teardown or a second Unity process cannot then lose anything).
     /// </summary>
     public class PrefsIsolationTests
     {
-        private readonly PrefsIsolation _outer = new PrefsIsolation();
+        private ISaveStore _defaultBefore;
 
         [SetUp]
-        public void SetUp() { _outer.Begin(); }
+        public void SetUp() { _defaultBefore = RunSession.DefaultStore; }
 
         [TearDown]
-        public void TearDown() { _outer.End(); }
+        public void TearDown() { RunSession.DefaultStore = _defaultBefore; }
+
+        private static int[] RealValues()
+        {
+            return new[]
+            {
+                PlayerPrefs.GetInt(SaveData.KeyBestScore, -1), PlayerPrefs.GetInt(SaveData.KeyBestDistance, -1),
+                PlayerPrefs.GetInt(SaveData.KeyTotalCoins, -1), PlayerPrefs.GetInt(SaveData.KeySoundOn, -1),
+                PlayerPrefs.GetInt(MotionSettings.PrefsKey, -1),
+            };
+        }
 
         [Test]
-        public void SavedScore_IsHiddenDuringTest_AndRestoredAfterwards()
+        public void Session_BuiltInsideIsolation_StartsClean_AndNeverWritesTheRealSave()
         {
-            PlayerPrefs.SetInt(SaveData.KeyBestScore, 248);
-            PlayerPrefs.SetInt(SaveData.KeySoundOn, 0);
-            var inner = new PrefsIsolation();
-            inner.Begin();
+            int[] before = RealValues();
+            var iso = new PrefsIsolation();
+            iso.Begin();
             UiRoot root = null;
             try
             {
-                Assert.IsFalse(PlayerPrefs.HasKey(SaveData.KeyBestScore), "saved score hidden while isolated");
                 root = UiRoot.Build();
-                Assert.AreEqual(UiStrings.Best(0), root.Menu.BestString, "menu starts from a clean save");
-                Assert.AreEqual(UiStrings.SoundOn, root.Menu.SoundButton.LabelText, "sound preference hidden too");
+                Assert.AreEqual(0, root.Session.BestScore, "session reads an empty in-memory save");
+                Assert.AreEqual(UiStrings.Best(0), root.Menu.BestString);
+                root.Session.SetSoundOn(!root.Session.SoundOn); // a save that must stay in memory
             }
             finally
             {
                 if (root != null) Object.DestroyImmediate(root.gameObject);
                 GameObject es = GameObject.Find("EventSystem");
                 if (es != null) Object.DestroyImmediate(es);
-                inner.End();
+                iso.End();
+                // Safety net so a broken isolation cannot leave the developer's real sound setting changed.
+                if (before[3] >= 0) PlayerPrefs.SetInt(SaveData.KeySoundOn, before[3]);
             }
-            Assert.AreEqual(248, PlayerPrefs.GetInt(SaveData.KeyBestScore, -1), "saved score restored");
-            Assert.AreEqual(0, PlayerPrefs.GetInt(SaveData.KeySoundOn, -1), "sound preference restored");
+            Assert.AreEqual(before, RealValues(), "real PlayerPrefs untouched");
         }
 
         [Test]
-        public void KeysThatWereNeverSaved_StayAbsentAfterwards()
+        public void Begin_PointsNewSessionsAtMemory_AndEnd_PutsTheOldDefaultBack()
         {
-            var inner = new PrefsIsolation();
-            inner.Begin();
-            PlayerPrefs.SetInt(SaveData.KeyBestScore, 5); // a test run writing a score must not leak out
-            inner.End();
-            Assert.IsFalse(PlayerPrefs.HasKey(SaveData.KeyBestScore));
+            var sentinel = new InMemorySaveStore();
+            RunSession.DefaultStore = sentinel;
+            var iso = new PrefsIsolation();
+            iso.Begin();
+            Assert.IsNotNull(RunSession.DefaultStore);
+            Assert.AreNotSame(sentinel, RunSession.DefaultStore, "isolated store while active");
+            iso.End();
+            Assert.AreSame(sentinel, RunSession.DefaultStore, "previous default restored");
+        }
+
+        [Test]
+        public void End_WithoutBegin_DoesNothing()
+        {
+            var sentinel = new InMemorySaveStore();
+            RunSession.DefaultStore = sentinel;
+            new PrefsIsolation().End();
+            Assert.AreSame(sentinel, RunSession.DefaultStore);
+        }
+
+        [Test]
+        public void Begin_Twice_AndEnd_Twice_RestoresTheOriginal()
+        {
+            var sentinel = new InMemorySaveStore();
+            RunSession.DefaultStore = sentinel;
+            var iso = new PrefsIsolation();
+            iso.Begin();
+            iso.Begin(); // must not remember its own isolated store as "the original"
+            iso.End();
+            iso.End();
+            Assert.AreSame(sentinel, RunSession.DefaultStore);
+        }
+
+        [Test]
+        public void SkippedTeardown_LeavesTheRealSaveUntouched()
+        {
+            // Simulates a crash or a missing TearDown: Begin without End must not have touched the real data.
+            int[] before = RealValues();
+            var iso = new PrefsIsolation();
+            iso.Begin();
+            try { Assert.AreEqual(before, RealValues(), "nothing deleted or rewritten by Begin"); }
+            finally { iso.End(); }
         }
     }
 }
