@@ -1,12 +1,28 @@
 using System;
 using System.Collections;
 using Bendrunner.Core.Chunks;
+using Bendrunner.Core.Input;
+using Bendrunner.Core.Score;
 using UnityEngine;
 
 // Guclendirici etkisinin tek sahibi. Gorunurluk World/PowerUpPickup.cs'te.
 // Sureler WaitForSeconds ile (olcekli zaman): duraklatmada (Time.timeScale = 0) akmaz.
+// Iki giris yolu ayni etkiyi calistirir: dunyada toplama (Activate*PowerUp(GameObject), CollisionDetection olaylari) ve
+// depodan kullanma (UseSelected: cift dokunma / E tusu -> InputCommand.UsePowerUp; Activate(PowerUpKind)).
 public class PowerUpsManager : MonoBehaviour
 {
+    /// <summary>UseSelected sonucu: Activated disindakiler reddedilmistir ve adet DUSMEZ.</summary>
+    public enum UseResult
+    {
+        Activated,
+        NoInventory,   // envanter yok (oturum kurulmadi)
+        NotPlaying,    // kosu surmuyor (menu, oyun sonu) ya da duraklatildi
+        Stunned,       // oyuncu sersemlemis (Stumble toparlanmasi)
+        NoStock,       // secili tur yok / adet 0
+        AlreadyActive, // secili tur zaten etkin: yenilenmez, adet dusmez
+        Cooldown       // kisa yeniden-etkinlestirme bekletmesi (hizli ucuncu dokunus)
+    }
+
     public static class PowerUpEvents
     {
         public static Action<float> OnInvinciblePowerUpCollected;
@@ -37,6 +53,24 @@ public class PowerUpsManager : MonoBehaviour
     // Bitis anlari (Time.time, olcekli): kalan sure icin (kalkan uyarisi, HUD).
     private readonly float[] _ends = new float[4];
 
+    private readonly PowerUpUseGate _useGate = new PowerUpUseGate(PowerUpConfig.UseCooldownSeconds);
+    private PowerUpInventory _inventory;
+
+    /// <summary>
+    /// Depodaki guclendiriciler. Verilmezse acik oturumun (UiRoot.Instance.Session.Inventory) envanteri; ikisi de yoksa null
+    /// (UseSelected NoInventory doner). Testler kendi envanterini (bellek deposu) atayabilir.
+    /// </summary>
+    public PowerUpInventory Inventory
+    {
+        get
+        {
+            if (_inventory != null) return _inventory;
+            Bendrunner.UI.UiRoot ui = Bendrunner.UI.UiRoot.Instance;
+            return ui != null && ui.Session != null ? ui.Session.Inventory : null;
+        }
+        set { _inventory = value; }
+    }
+
     private void OnEnable()
     {
         CollisionDetection.CollidedInvinciblePowerUp += ActivateInvinciblePowerUp;
@@ -46,6 +80,7 @@ public class PowerUpsManager : MonoBehaviour
         CollisionDetection.CheckInvincible += IsInvincible;
         GameLogic.OnGameReset += ResetPowerUps;
         GameLogic.OnGameRestartHold += ResetPowerUps;
+        InputManager.CommandIssued += HandleCommand;
     }
 
     private void OnDisable()
@@ -57,6 +92,7 @@ public class PowerUpsManager : MonoBehaviour
         CollisionDetection.CheckInvincible -= IsInvincible;
         GameLogic.OnGameReset -= ResetPowerUps;
         GameLogic.OnGameRestartHold -= ResetPowerUps;
+        InputManager.CommandIssued -= HandleCommand;
     }
 
     private void Start()
@@ -86,6 +122,55 @@ public class PowerUpsManager : MonoBehaviour
     {
         if (_magnetCoroutine != null) StopCoroutine(_magnetCoroutine);
         _magnetCoroutine = StartCoroutine(MagnetPowerUpRoutine());
+    }
+
+    private void HandleCommand(InputCommand command)
+    {
+        if (command == InputCommand.UsePowerUp) UseSelected();
+    }
+
+    /// <summary>
+    /// Depodaki SECILI guclendiriciyi etkinlestirir (cift dokunma / E tusu). Kurallar sirayla: envanter var, kosu suruyor
+    /// (GameLogic Playing ve duraklatilmamis), oyuncu sersemlememis, secili turden adet var, tur zaten etkin degil, kisa
+    /// bekletme gecmis. Hepsi gecerse adet 1 duser (kaydedilir) ve tur PowerUpConfig suresiyle etkinlesir; aksi halde
+    /// donen sonuc nedenini soyler ve hicbir sey degismez.
+    /// </summary>
+    public UseResult UseSelected()
+    {
+        PowerUpInventory inventory = Inventory;
+        if (inventory == null) return UseResult.NoInventory;
+        if (!isActiveAndEnabled || GameLogic._gameState != GameLogic.GameState.Playing || Time.timeScale <= 0f)
+            return UseResult.NotPlaying;
+        if (_playerController != null && _playerController.Stumble.IsRecovering) return UseResult.Stunned;
+
+        PowerUpKind? selected = inventory.Selected;
+        if (!selected.HasValue) return UseResult.NoStock;
+        if (IsActive(selected.Value)) return UseResult.AlreadyActive;
+        if (!_useGate.TryEnter(Time.unscaledTimeAsDouble)) return UseResult.Cooldown;
+
+        PowerUpKind? used = inventory.TryConsume();
+        if (!used.HasValue) return UseResult.NoStock;
+        Activate(used.Value);
+        return UseResult.Activated;
+    }
+
+    /// <summary>
+    /// Turu GameObject'siz etkinlestirir (kosan sure yenilenir; kural/adet kontrolu YOK, onlar UseSelected'te). Dunyada
+    /// toplamayla ayni yol: ilgili CollisionDetection.Collided*PowerUp olayi (nesne null) yayilir; yonetici, AudioDirector
+    /// (ses), GameWiring (VFX, Pufo sevinci) ve PowerUpPickup (null ile eslesmez) ayni olaya abone. Yonetici etkin degilse
+    /// (olaya abone degil) hicbir sey yapmaz ve false doner.
+    /// </summary>
+    public bool Activate(PowerUpKind kind)
+    {
+        if (!isActiveAndEnabled) return false;
+        switch (kind)
+        {
+            case PowerUpKind.Invincible: CollisionDetection.CollidedInvinciblePowerUp?.Invoke(null); return true;
+            case PowerUpKind.CoinsDoubled: CollisionDetection.CollidedCoinPowerUp?.Invoke(null); return true;
+            case PowerUpKind.HighJump: CollisionDetection.CollidedJumpPowerUp?.Invoke(null); return true;
+            case PowerUpKind.Magnet: CollisionDetection.CollidedMagnetPowerUp?.Invoke(null); return true;
+            default: return false;
+        }
     }
 
     private IEnumerator InvinciblePowerUpRoutine()
@@ -158,6 +243,7 @@ public class PowerUpsManager : MonoBehaviour
     // OnGameReset ve OnGameRestartHold: tum etkileri durdur, bayraklari ve ziplama carpanini sifirla.
     private void ResetPowerUps()
     {
+        _useGate.Reset();
         if (_invincibleCoroutine != null) StopCoroutine(_invincibleCoroutine);
         if (_coinCoroutine != null) StopCoroutine(_coinCoroutine);
         if (_jumpCoroutine != null) StopCoroutine(_jumpCoroutine);

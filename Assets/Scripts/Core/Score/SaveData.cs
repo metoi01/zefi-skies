@@ -42,6 +42,15 @@ namespace Bendrunner.Core.Score
         public const string KeyMusicVolume = "bendrunner.v1.musicVolume";
         public const string KeySfxVolume = "bendrunner.v1.sfxVolume";
 
+        /// <summary>
+        /// Magazada harcanan coin toplami (PowerUpInventory yazar). TotalCoins'ten AYRI: TotalCoins omur boyu istatistiktir
+        /// ve hic azalmaz; bakiye = TotalCoins - SpentCoins. Anahtar yoksa 0 (eski kayitlar). SaveData bu anahtara yazmaz.
+        /// </summary>
+        public const string KeySpentCoins = "bendrunner.v1.spentCoins";
+
+        /// <summary>Guclendirici adedi anahtari on eki; sonuna PowerUpKind sayisal degeri eklenir (PowerUpInventory yazar).</summary>
+        public const string KeyPowerUpCountPrefix = "bendrunner.v1.powerUpCount.";
+
         /// <summary>Ses seviyesi varsayilanlari (0..1). Muzik klibi cok sicak (-6,9 LUFS): 0,5 = kalibre seviye.</summary>
         public const float DefaultMusicVolume = 0.5f;
         public const float DefaultSfxVolume = 1f;

@@ -8,6 +8,8 @@ namespace Bendrunner.Core.Input
         LaneRight,
         Jump,
         Slide,
-        Tap
+        Tap,
+        /// <summary>Depodaki guclendiriciyi etkinlestir: cift dokunma ya da E tusu (yalniz kosu surerken uretilir).</summary>
+        UsePowerUp
     }
 }

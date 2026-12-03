@@ -97,7 +97,7 @@ namespace Bendrunner.UI
             BuildIcon(view, top, PowerUpKind.CoinsDoubled, PixelIcons.CoinsDoubled());
             BuildIcon(view, top, PowerUpKind.HighJump, PixelIcons.HighJump());
             BuildIcon(view, top, PowerUpKind.Magnet, PowerUpIcons.Magnet());
-            PowerUpHud.Build(top, M);   // guclendirici adi toast'i + coin "x2" rozeti (ayri dosya)
+            PowerUpHud powerHud = PowerUpHud.Build(top, M);   // guclendirici adi toast'i + coin "x2" rozeti (ayri dosya)
 
             // Grumbo yakinligi: alt kenar dither bandi + tek satir; alt grubun altinda (duraklat ustte kalir).
             view.ChaserEdge = ChaserEdge.Build(root, M);
@@ -118,6 +118,8 @@ namespace Bendrunner.UI
             pause.Pose.CaptureBase();
             pause.Clicked += view.HandlePauseClicked;
             view.PauseButton = pause;
+
+            powerHud.BuildStock(bottom, M);   // depo guclendirici rozeti (sol alt, duraklat dugmesinin aynasi)
 
             BuildSpeedToast(root);
 

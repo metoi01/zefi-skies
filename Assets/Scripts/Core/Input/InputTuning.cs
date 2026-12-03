@@ -25,6 +25,18 @@ namespace Bendrunner.Core.Input
         /// <summary>Oneri: Tap icin baslangictan en cok bu kadar piksel uzaklasilabilir.</summary>
         public const float TapSlopPixels = 20f;
 
+        /// <summary>
+        /// Oneri: iki Tap arasi (ilk Tap'in birakilisindan ikincinin birakilisina) bu sureden (sn) kisaysa cift dokunma.
+        /// Subway Surfers tarzi: depodaki guclendiriciyi etkinlestirir. Ilk Tap hic gecikmez (kosu icinde zaten islevsiz).
+        /// </summary>
+        public const double DoubleTapMaxGapSeconds = 0.30;
+
+        /// <summary>
+        /// Oneri: cift dokunmada ikinci Tap, ilkine en cok bu kadar piksel uzak olabilir (iki ayri parmak vurusu
+        /// ayni noktaya denk gelmez; TapSlopPixels tek vurusun kendi kaymasi, bu iki vurus arasi).
+        /// </summary>
+        public const float DoubleTapSlopPixels = 80f;
+
         /// <summary>Niyet (gorsel on-yatis) bu kadar pikselden sonra baslar: dokunma titremesi egilme yapmaz.</summary>
         public const float IntentDeadPixels = 10f;
 

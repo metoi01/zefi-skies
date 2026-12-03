@@ -23,6 +23,8 @@ namespace Bendrunner.Core.Input
                 case KeyCode.DownArrow:
                 case KeyCode.S:
                     return InputCommand.Slide;
+                case KeyCode.E: // bosta tus: cift dokunmanin klavye karsiligi
+                    return InputCommand.UsePowerUp;
                 default:
                     return InputCommand.None;
             }
