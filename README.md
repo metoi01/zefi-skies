@@ -59,8 +59,11 @@ More clips (MP4):
 | Morning | Mint | Sunset | Dusk | Night |
 | ![Coin chain and the near-miss multiplier in the HUD](docs/img/combo.jpg) | ![Fever with the multiplier at x4 in the HUD](docs/img/fever.jpg) | ![A plane drops an obstacle onto the road; a ring marks the landing spot](docs/img/plane-drop.jpg) | ![Grumbo, a grumpy cloud, chasing Zefi](docs/img/grumbo.jpg) | ![Zefi sliding toward a high obstacle](docs/img/slide.jpg) |
 | Near-miss combo | Fever (x4) | Plane drop | Grumbo is close | Slide |
-| ![Zefi on the road with the wagon's wooden ramp ahead, in the Mint biome](docs/img/wagon.jpg) | | | | |
-| Wagon ahead | | | | |
+
+<p align="center">
+  <img src="docs/img/wagon.jpg" width="240" alt="Zefi on the road with the wagon's wooden ramp ahead, in the Mint biome"><br>
+  Wagon ahead
+</p>
 
 ## Character
 
@@ -105,7 +108,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-videos.ps1
    - **Bendrunner > Play Menu** or **Play Level** opens the scene and enters Play mode.
    - **Bendrunner > Game View > 9:16** sets a portrait Game view.
 
-Building WebGL and Android: see [docs/build.md](docs/build.md). The WebGL build (uncompressed, as the build script produces it) is 34.42 MB in total, measured on 2026-12-03: 27.5 MB of WebAssembly, 6.5 MB of game data and under 0.5 MB of loader scripts (sizes in MiB, 36,094,336 bytes in all).
+Building WebGL and Android: see [docs/build.md](docs/build.md). The WebGL build (uncompressed, as the build script produces it) is 36.09 MB (36,094,336 bytes), measured on 2026-12-03.
 
 ### Controls
 
@@ -146,7 +149,7 @@ Keep gameplay rules in `Assets/Scripts/Core` so they stay testable in EditMode, 
 
 ## Process note
 
-Zefi Skies was built with an AI-assisted workflow: a human set the direction and made the product decisions, and AI coding agents wrote most of the code, tests and documentation. Every change went through automated tests, an independent review pass and a look at real screenshots before it was merged.
+Zefi Skies was built with an AI-assisted workflow: a human set the direction and made the product decisions, and AI coding agents wrote most of the code, tests and documentation. Most changes went through automated tests and an independent review pass before they were merged.
 
 ## Naming
 

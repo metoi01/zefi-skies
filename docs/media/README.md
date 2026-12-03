@@ -60,7 +60,7 @@ The recorder is `Assets/Tests/PlayMode/Marketing/` (PlayMode tests marked `[Expl
 | `hero` | 1.68 MB | 1.91 MB | 33 KB |
 | `run-combo` | 1.67 MB | 1.95 MB | 32 KB |
 | `fever` | 1.81 MB | - | 34 KB |
-| `wagon` | 1.27 MB | 1.53 MB | 20 KB |
+| `wagon` | 1.33 MB | 1.60 MB | 20 KB |
 | `biome-tour` | 1.89 MB | 1.76 MB | 20 KB |
 | `menu-run-start` | 1.48 MB | - | 19 KB |
 | `slide-dive` | 2.39 MB | - | 19 KB |
@@ -68,4 +68,4 @@ The recorder is `Assets/Tests/PlayMode/Marketing/` (PlayMode tests marked `[Expl
 | `grumbo` | 1.79 MB | 1.89 MB | 19 KB |
 | `character` | 530 KB | - | 6 KB |
 
-Character stills and contact sheet: 391 KB. `docs/media` in total: 24.5 MB (32 files); the largest single file is 2.39 MB.
+Character stills and contact sheet: 391 KB. `docs/media` in total: 25.67 MB (32 files, `README.md` not counted); the largest single file is 2.39 MB.
