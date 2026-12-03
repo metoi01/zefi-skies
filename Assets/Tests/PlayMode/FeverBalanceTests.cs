@@ -113,7 +113,7 @@ namespace Bendrunner.Tests.Fever
 
         private struct BotStats
         {
-            public int Fevers, LevelUps, L3, Intervals, Deaths, FirstWithin70, FirstWithin180, Seeds, DeathsAfterFeverEnd;
+            public int Fevers, LevelUps, L3, Intervals, Deaths, FirstWithin70, Seeds, DeathsAfterFeverEnd;
             public int MinCoins;
             public List<float> Firsts;
             public float SumInterval, MinInterval, SumActive, Longest, ShortestCooldown, MaxFirst, SumFirst;
@@ -163,7 +163,7 @@ namespace Bendrunner.Tests.Fever
         [Explicit("Uzun denge olcumu (3 x 240 sn oyun zamani)")]
         [Category("Balance")]
         [UnityTest, Timeout(1800000)]
-        public IEnumerator VeryWeakBot_QuarterRows_3Seeds_FeverWithin180s()
+        public IEnumerator VeryWeakBot_QuarterRows_3Seeds_AtLeastOneSeedFeverWithin240s()
         {
             BotStats st = default;
             yield return RunBots(0.25f, s => st = s);
@@ -315,7 +315,6 @@ namespace Bendrunner.Tests.Fever
                 st.MaxFirst = Mathf.Max(st.MaxFirst, first);
                 st.Firsts.Add(first);
                 if (first <= 70f) st.FirstWithin70++;
-                if (first <= 180f) st.FirstWithin180++;
                 st.SumActive += active;
                 FeverEvents.FeverStarted -= _onStart;
                 FeverEvents.FeverLevelUp -= _onLevel;

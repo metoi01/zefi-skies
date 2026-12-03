@@ -354,9 +354,9 @@ namespace Bendrunner.Tests.Chunks
             }
         }
 
-        // Coin izini izleyen oyuncu (tum coin'leri alir) ilk Fever'a (100 coin; Flow erimesiz, ScoreTuning) ne zaman varir?
+        // Coin izini izleyen oyuncu (tum coin'leri alir) ilk Fever'a (FlowCapacityCoins coin; Flow erimesiz, ScoreTuning) ne zaman varir?
         // Kosu basindan, tohum basina; eski iz ve koreografi. Bot olcumu (FeverBalanceTests) izden degil cozucunun yolundan
-        // gider; bu satir oyuncu izi izlediginde coin akisini gosterir.
+        // gider (artik coin izleyen bot); bu satir izi eksiksiz izleyen oyuncunun coin akisini gosterir.
         private static string FollowerReport()
         {
             StringBuilder sb = new StringBuilder();

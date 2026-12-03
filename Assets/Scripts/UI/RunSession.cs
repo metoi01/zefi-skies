@@ -292,7 +292,7 @@ namespace Bendrunner.UI
             _flow.Drain(now, 1.0 - ChaseTuning.FlowDrainFraction);
         }
 
-        /// <summary>Flow gostergesinin su anki kapasitesi (kademeli: 100, 110, 115).</summary>
+        /// <summary>Flow gostergesinin su anki kapasitesi (kademeli: 75, 110, 115).</summary>
         public int FlowCapacity { get { Ensure(); return _flow.Capacity; } }
 
         /// <summary>
