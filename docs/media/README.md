@@ -11,7 +11,7 @@ Frames are 540 x 960 (portrait). The game renders 180 x 320 internally and the r
 | Hero | `hero.gif` `.mp4` `_poster.png` | 6.2 s inside Fever level 3 (sky, HUD and speed stay the same). The seam is cross-faded over 8 frames, so the clip loops without a jump. |
 | Run and combo | `run-combo.gif` `.mp4` `_poster.png` | Morning biome: coin chains and the near-miss multiplier climbing in the HUD. |
 | Fever | `fever.mp4` `_poster.png` | 7.4 s: Flow bar fills, then Fever starts: rainbow ribbon, "FEVER xN" in the HUD and the score multiplier rising from x2 to x4. |
-| Wagon | `wagon.gif` `.mp4` `_poster.png` | 7.4 s, the first wagon in the Mint biome: the player comes along a side lane, changes into the wagon lane, climbs the ramp, runs 1.5 s along the deck over the coins and drops off the open end. |
+| Wagon | `wagon.gif` `.mp4` `_poster.png` | 7.2 s, the first wagon in the Mint biome: the player comes along a side lane, changes into the wagon lane, climbs the ramp, runs 1.5 s along the deck over the coins and drops off the open end. The seam is cross-faded over 8 frames, so the clip loops without a jump. |
 | Biome tour | `biome-tour.gif` `.mp4` `_poster.png` | Cuts of about 1.6 s of all five biomes: Morning, Mint, Sunset, Dusk, Night. |
 | Menu and run start | `menu-run-start.mp4` `_poster.png` | 9.0 s: the title screen, a tap on Play (pointer down, the button springs to its pressed scale, release) and 6 s of running. |
 | Slide and dive | `slide-dive.mp4` `_poster.png` | A slide, and a jump into a mid-air dive. |
@@ -60,7 +60,7 @@ The recorder is `Assets/Tests/PlayMode/Marketing/` (PlayMode tests marked `[Expl
 | `hero` | 1.68 MB | 1.91 MB | 33 KB |
 | `run-combo` | 1.67 MB | 1.95 MB | 32 KB |
 | `fever` | 1.81 MB | - | 34 KB |
-| `wagon` | 1.38 MB | 1.68 MB | 21 KB |
+| `wagon` | 1.27 MB | 1.53 MB | 20 KB |
 | `biome-tour` | 1.89 MB | 1.76 MB | 20 KB |
 | `menu-run-start` | 1.48 MB | - | 19 KB |
 | `slide-dive` | 2.39 MB | - | 19 KB |
@@ -68,4 +68,4 @@ The recorder is `Assets/Tests/PlayMode/Marketing/` (PlayMode tests marked `[Expl
 | `grumbo` | 1.79 MB | 1.89 MB | 19 KB |
 | `character` | 530 KB | - | 6 KB |
 
-Character stills and contact sheet: 391 KB. `docs/media` in total: 25.8 MB (32 files); the largest single file is 2.39 MB.
+Character stills and contact sheet: 391 KB. `docs/media` in total: 24.5 MB (32 files); the largest single file is 2.39 MB.

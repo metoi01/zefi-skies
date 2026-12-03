@@ -33,7 +33,7 @@ Recorded from the real game. Click a clip for the MP4 (sharper and smaller than 
     <td align="center" width="50%">
       <a href="docs/media/wagon.mp4"><img src="docs/media/wagon.gif" width="320" alt="Zefi coming along a side lane, changing into the wagon lane, climbing the ramp, running along the deck and dropping off the end"></a><br>
       <b>Wagon</b><br>
-      Up the ramp, along the deck over the coins and off the open end in the Mint biome (<a href="docs/media/wagon.mp4">MP4</a>).
+      Up the wooden ramp, along the deck over the coins and off the open end in the Mint biome (<a href="docs/media/wagon.mp4">MP4</a>). The seam is cross-faded, so the GIF loops.
     </td>
     <td align="center" width="50%">
       <a href="docs/media/grumbo.mp4"><img src="docs/media/grumbo.gif" width="320" alt="Zefi stumbles against a block and Grumbo, a grumpy cloud, appears close behind"></a><br>
@@ -59,6 +59,8 @@ More clips (MP4):
 | Morning | Mint | Sunset | Dusk | Night |
 | ![Coin chain and the near-miss multiplier in the HUD](docs/img/combo.jpg) | ![Fever with the multiplier at x4 in the HUD](docs/img/fever.jpg) | ![A plane drops an obstacle onto the road; a ring marks the landing spot](docs/img/plane-drop.jpg) | ![Grumbo, a grumpy cloud, chasing Zefi](docs/img/grumbo.jpg) | ![Zefi sliding toward a high obstacle](docs/img/slide.jpg) |
 | Near-miss combo | Fever (x4) | Plane drop | Grumbo is close | Slide |
+| ![Zefi on the road with the wagon's wooden ramp ahead, in the Mint biome](docs/img/wagon.jpg) | | | | |
+| Wagon ahead | | | | |
 
 ## Character
 
@@ -83,8 +85,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\make-videos.ps1
 
 - **Three-lane vertical endless runner.** Change lanes, jump and slide; speed rises over the run and the road bends further toward the horizon.
 - **Five biomes:** Morning, Mint, Sunset, Dusk and Night, each with its own palette, horizon, decor and obstacle skins.
-- **Wagons and high routes:** ramps lead onto wagons you can run along on top of, above the ground-level obstacles.
-- **Fever boost with a stacking multiplier:** an unbroken coin streak fills the Flow meter and starts Fever with a multiplier that climbs from x2 to x4 as the meter refills.
+- **Wagons and high routes:** wooden ramps lead onto wagons you can run along on top of, above the ground-level obstacles; the ramp is as wide as the ground it covers, and the deck ends open, so you drop off the end.
+- **Planned coin paths:** coins mark a route instead of lying in random rows. They follow the real jump arc over low obstacles, run in a low line under high ones (you pick them up by sliding), curve into the free lane beside a blocked one, and lead up the ramp and along a wagon deck. Collecting them is never required; the road is passable without them.
+- **Fever boost with a stacking multiplier:** coins fill the Flow meter, which needs 75 coins for the first Fever, 110 for the second and 115 after that (it resets with a new run). Fever starts at 8 seconds and its multiplier climbs from x2 to x4 each time 44 coins in a row refill the meter, with 3 extra seconds per level up to a 20 second cap.
 - **Sky drops:** a carrier plane crosses the sky and drops obstacles onto the road, with a shadow on the landing spot first.
 - **Grumbo chase:** the first hit only stumbles Zefi and brings Grumbo, a grumpy cloud, close behind; a second hit while he is near ends the run.
 - **Slide and dive:** slide under high obstacles, or press down in the air to dive straight into a slide.
@@ -128,7 +131,7 @@ Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults Lo
 
 PlayMode tests render real frames, so they need a GPU (do not pass `-nographics`). `-runTests` exits by itself; do not add `-quit`.
 
-Last full run (Unity 6000.3.29f1, Windows): EditMode 1039 tests, 1037 passed, 2 skipped (long simulations that only run when selected), 0 failed, about 2.5 minutes. PlayMode 566 tests, 524 passed, 42 skipped (screenshot and measurement tests that only run when selected), 0 failed, about 12 minutes.
+Last full run (Unity 6000.3.29f1, Windows, 2026-12-03): EditMode 1077 tests, 1072 passed, 5 skipped (measurement, diagram and long scan tests that only run when selected), 0 failed. PlayMode 583 tests, 528 passed, 55 skipped (screenshot and measurement tests that only run when selected), 0 failed.
 
 ## Architecture
 
@@ -155,4 +158,4 @@ Code: [MIT](LICENSE). Third-party assets (CC0 music and sound clips, OFL fonts) 
 
 ## Türkçe özet
 
-Zefi Skies, gökyüzünde süzülen üç şeritli bir yolda koşulan, pastel renkli ve piksel görünümlü bir sonsuz koşu oyunudur (Unity 6). Beş biyom, vagon üstü rotalar, katlanan çarpanlı Fever, uçaktan düşen engeller ve Grumbo kovalaması içerir; sesler kodla üretilir. Proje bir prototiptir, hiçbir mağazada yayımlanmadı. Kod MIT lisanslıdır; üçüncü taraf ses ve yazı tipleri için CREDITS.md dosyasına bakın.
+Zefi Skies, gökyüzünde süzülen üç şeritli bir yolda koşulan, pastel renkli ve piksel görünümlü bir sonsuz koşu oyunudur (Unity 6). Beş biyom, vagon üstü rotalar, planlı coin yolları, katlanan çarpanlı Fever, uçaktan düşen engeller ve Grumbo kovalaması içerir; sesler kodla üretilir. Proje bir prototiptir, hiçbir mağazada yayımlanmadı. Kod MIT lisanslıdır; üçüncü taraf ses ve yazı tipleri için CREDITS.md dosyasına bakın.
