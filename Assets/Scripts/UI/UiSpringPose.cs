@@ -88,6 +88,22 @@ namespace Bendrunner.UI
         public UiSpringPose SetScalePreset(SpringPreset p) { Ensure(); Copy(SpringPresets.Create(p), _scale); return this; }
         public UiSpringPose SetOffsetPreset(SpringPreset p) { Ensure(); Copy(SpringPresets.Create(p), _offset); return this; }
 
+        /// <summary>Kayma yayini dogrudan kutle/sertlik/sonumlemeyle kurar (on ayarda olmayan bir his icin).</summary>
+        public UiSpringPose SetOffsetSpring(float mass, float stiffness, float damping)
+        {
+            Ensure();
+            Copy(new Spring(mass, stiffness, damping), _offset);
+            return this;
+        }
+
+        /// <summary>Olcek yayini dogrudan kutle/sertlik/sonumlemeyle kurar.</summary>
+        public UiSpringPose SetScaleSpring(float mass, float stiffness, float damping)
+        {
+            Ensure();
+            Copy(new Spring(mass, stiffness, damping), _scale);
+            return this;
+        }
+
         private static void Copy(Spring from, Spring to)
         {
             to.Mass = from.Mass;
