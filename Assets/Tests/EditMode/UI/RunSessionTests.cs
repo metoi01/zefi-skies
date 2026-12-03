@@ -189,7 +189,8 @@ namespace Bendrunner.Tests.UI
             Assert.AreEqual(0.0, _s.Score);
             Assert.AreEqual(0.0, _s.Distance);
             Assert.AreEqual(0, _s.Coins);
-            Assert.AreEqual(0f, _s.Fill01);
+            // Flow gostergesi sifirlanmaz, yariya duser: Fever'dayken biten kosu FlowCapacityCoins / 2 tasir (bkz. RunSessionFlowCarryTests).
+            Assert.AreEqual((ScoreTuning.FlowCapacityCoins / 2) / (float)ScoreTuning.FlowCapacityCoins, _s.Fill01, 1e-6f);
             Assert.IsFalse(_s.FeverActive);
             Assert.AreEqual(ScoreTuning.BaseMultiplier, _s.NearMissMultiplier);
         }

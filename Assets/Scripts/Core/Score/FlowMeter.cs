@@ -20,7 +20,8 @@ namespace Bendrunner.Core.Score
     /// Sira onerisi her karede: flow.Tick(now) sonra RunScore.Tick(dt, speed).
     ///
     /// Gosterge: Capacity coin ile dolar (kademeli: ilk Fever FlowCapacityCoins, ikinci FlowCapacitySecondCoins, sonra +FlowCapacityStepCoins,
-    /// en cok FlowCapacityMaxCoins; Reset'te ilk degere doner). Iki coin arasi CoinStreakGapSeconds'i asarsa seri kopar ve gosterge
+    /// en cok FlowCapacityMaxCoins; Reset'te ilk degere doner). Kosu bitince gosterge yariya duser: CarryOverCoins sonraki
+    /// kosuya Reset(startCoins) ile tasinir (tek kosuluk, her zaman ilk kapasiteden kucuk). Iki coin arasi CoinStreakGapSeconds'i asarsa seri kopar ve gosterge
     /// FlowStreakBreakKeep oranina iner; kopus basina tek sefer (bugun 1,0: gosterge korunur, sessizlikte erimez).
     /// Fever: gosterge dolunca seviye 1, FeverDurationSeconds. Fever surerken coin'ler yeniden dolum gostergesini
     /// (Refill01, FeverRefillCoins ust uste coin; seri koparsa sifir) doldurur; dolunca seviye +1 (en cok FeverMaxLevel),
@@ -137,10 +138,22 @@ namespace Bendrunner.Core.Score
             return FlowCoinResult.None;
         }
 
-        /// <summary>Olumde / yeniden baslamada her seyi sifirlar (Fever ve bekleme dahil).</summary>
-        public void Reset()
+        /// <summary>
+        /// Kosu biterken sonraki kosuya tasinacak coin: Fever'daysa FlowCapacityCoins / 2, degilse gostergedeki coin sayisinin
+        /// yarisi (ikisi de asagi yuvarlanir). Fever sonrasi bekleme tasinmaz (bekleme boyunca gosterge zaten 0). Deger her
+        /// zaman FlowCapacityCoins'ten kucuktur; Reset(startCoins) ile yeni kosuya verilir.
+        /// </summary>
+        public int CarryOverCoins => _fever ? ScoreTuning.FlowCapacityCoins / 2 : _coins / 2;
+
+        /// <summary>
+        /// Yeni kosu icin her seyi sifirlar (Fever, bekleme ve kademeli kapasite dahil; kapasite ilk degere doner).
+        /// startCoins: gostergenin baslangic coin'i (olumden tasinan yari; bkz. CarryOverCoins). 0..FlowCapacityCoins - 1
+        /// araligina kirpilir, bu yuzden tasima tek basina Fever baslatmaz. Tasinan coin icin seri kopus indirimi uygulanmaz
+        /// (henuz seri yok); ilk coin seri saatini baslatir.
+        /// </summary>
+        public void Reset(int startCoins = 0)
         {
-            _coins = 0;
+            _coins = Math.Max(0, Math.Min(startCoins, ScoreTuning.FlowCapacityCoins - 1));
             _lastCoinTime = 0;
             _fever = false;
             _level = 0;
@@ -150,7 +163,7 @@ namespace Bendrunner.Core.Score
             _cooldownUntil = double.NegativeInfinity;
             _now = 0;
             _feversThisRun = 0;
-            _breakApplied = false;
+            _breakApplied = _coins > 0; // tasinan coin seri saatine bagli degil: ilk coine dek kopus indirimi almaz
         }
 
         /// <summary>
