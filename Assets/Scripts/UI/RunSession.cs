@@ -47,6 +47,8 @@ namespace Bendrunner.UI
         private bool _running;
         private bool _coinsDoubled;
         private bool _initialized;
+        // EndRun'da hesaplanan, sonraki kosunun Flow baslangic coin'i (yalniz bellekte; Init'te 0).
+        private int _carryCoins;
 
         public bool Running => _running;
 
@@ -94,6 +96,7 @@ namespace Bendrunner.UI
             if (clock != null) Clock = clock;
             _flow = new FlowMeter();
             _tracker = new NearMissTracker();
+            _carryCoins = 0;
             _initialized = true;
             ResetCounters();
             HasResult = false;
@@ -201,7 +204,7 @@ namespace Bendrunner.UI
 
         // --- Acik API ----------------------------------------------------------
 
-        /// <summary>Yeni kosu: tum sayaclar sifir (kayitli rekor korunur).</summary>
+        /// <summary>Yeni kosu: sayaclar sifir, yalniz Flow gostergesi onceki kosudan tasinan yariyla baslar (kayitli rekor korunur).</summary>
         public void BeginRun()
         {
             Ensure();
@@ -296,7 +299,10 @@ namespace Bendrunner.UI
         public int FlowCapacity { get { Ensure(); return _flow.Capacity; } }
 
         /// <summary>
-        /// Kosuyu bitirir: carpan sifirlanir, sonuc kayda islenir, RunFinished yayinlanir.
+        /// Kosuyu bitirir: carpan sifirlanir, sonuc kayda islenir, RunFinished yayinlanir. Flow gostergesi sonraki kosuya
+        /// YARIYA DUSMUS tasinir (FlowMeter.CarryOverCoins: Fever'daysa FlowCapacityCoins / 2, degilse gostergenin yarisi;
+        /// bellekte, kayda yazilmaz). Tasima yalniz bir sonraki kosu icindir; o kosu da biterse yeni deger ONUN sonundaki
+        /// gostergenin yarisidir (birikmez).
         /// Tekrar cagri etkisiz (rekor yalniz bir kez NewBest olur). true: bu cagri bitirdi.
         /// </summary>
         public bool EndRun()
@@ -304,6 +310,7 @@ namespace Bendrunner.UI
             Ensure();
             if (!_running) return false;
             _running = false;
+            _carryCoins = _flow.CarryOverCoins; // gosterge yariya duser; yeni kosu bununla baslar
             _score.OnHit();
             LastResult = _save.SubmitRun(_score.Score, _score.Distance, _score.Coins);
             HasResult = true;
@@ -321,7 +328,7 @@ namespace Bendrunner.UI
 
         private void ResetCounters()
         {
-            _flow.Reset();
+            _flow.Reset(_carryCoins);
             _tracker.Reset();
             _score = new RunScore(_flow);
             FeverMaxLevelBonuses = 0;

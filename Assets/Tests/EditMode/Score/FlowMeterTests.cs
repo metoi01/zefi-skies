@@ -162,6 +162,145 @@ namespace Bendrunner.Tests.Score
             Assert.AreEqual(8.0, ScoreTuning.FeverDurationSeconds);
         }
 
+        // Coin'leri 0.1 sn arayla verir; son "now"u dondurur.
+        private static double Coins(FlowMeter flow, int n, double start = 0)
+        {
+            double now = start;
+            for (int i = 0; i < n; i++)
+            {
+                now = start + i * 0.1;
+                flow.AddCoin(now);
+            }
+            return now;
+        }
+
+        // KIRILIR: tasinan coin gosterge coin'inin yarisi (asagi yuvarlanmis) degilse.
+        [Test]
+        public void CarryOver_Gauge_IsHalfRoundedDown()
+        {
+            var empty = new FlowMeter();
+            Assert.AreEqual(0, empty.CarryOverCoins);
+            var one = new FlowMeter();
+            Coins(one, 1);
+            Assert.AreEqual(0, one.CarryOverCoins, "1 coin: yari 0");
+            var forty = new FlowMeter();
+            Coins(forty, 40);
+            Assert.AreEqual(20, forty.CarryOverCoins);
+            var forty1 = new FlowMeter();
+            Coins(forty1, 41);
+            Assert.AreEqual(20, forty1.CarryOverCoins, "41 coin: asagi yuvarlanir");
+        }
+
+        // KIRILIR: Fever'dayken tasinan FlowCapacityCoins / 2 (75 icin 37) degilse.
+        [Test]
+        public void CarryOver_DuringFever_IsHalfOfFirstCapacity()
+        {
+            var flow = new FlowMeter();
+            double t = FillToFever(flow);
+            Assert.IsTrue(flow.FeverActive);
+            Assert.AreEqual(ScoreTuning.FlowCapacityCoins / 2, flow.CarryOverCoins);
+            Assert.AreEqual(37, flow.CarryOverCoins);
+            flow.AddCoin(t + 0.1); // Fever'da yeniden dolum coin'i tasimayi degistirmez
+            Assert.AreEqual(37, flow.CarryOverCoins);
+        }
+
+        // KIRILIR: Fever sonrasi bekleme icinde tasinirsa (bekleme tasinmaz).
+        [Test]
+        public void CarryOver_DuringCooldown_IsZero()
+        {
+            var flow = new FlowMeter();
+            double t = FillToFever(flow);
+            flow.Tick(t + FeverSec);
+            Assert.IsTrue(flow.CoolingDown);
+            Assert.AreEqual(0, flow.CarryOverCoins);
+        }
+
+        // KIRILIR: tasinan deger ilk kapasiteye (75) ulasirsa; daha buyuk kademeli kapasitede (110/115) bile < 75 kalmali.
+        [Test]
+        public void CarryOver_AlwaysBelowFirstCapacity()
+        {
+            var flow = new FlowMeter();
+            double t = FillToFever(flow);
+            flow.Tick(t + FeverSec + ScoreTuning.FlowCooldownSeconds + 0.01);
+            Assert.Greater(flow.Capacity, ScoreTuning.FlowCapacityCoins, "ikinci gosterge daha buyuk");
+            double now = t + FeverSec + ScoreTuning.FlowCooldownSeconds + 1.0;
+            Coins(flow, flow.Capacity - 1, now); // Fever'a bir coin kala
+            Assert.IsFalse(flow.FeverActive);
+            Assert.Less(flow.CarryOverCoins, ScoreTuning.FlowCapacityCoins);
+            Assert.AreEqual((flow.Capacity - 1) / 2, flow.CarryOverCoins);
+        }
+
+        // KIRILIR: tasinan coin gosterge baslangicina yansimazsa ya da ilk Fever (75 - tasinan) coin sonra baslamazsa.
+        [Test]
+        public void ResetWithCarry_StartsGaugeThere_AndFeverNeedsRemainingCoins()
+        {
+            const int carry = 20;
+            var flow = new FlowMeter();
+            flow.Reset(carry);
+            Assert.AreEqual((float)carry / ScoreTuning.FlowCapacityCoins, flow.Fill01, 1e-6f);
+            Assert.IsFalse(flow.FeverActive);
+            Assert.AreEqual(ScoreTuning.FlowCapacityCoins, flow.Capacity, "kapasite ilk deger");
+
+            int need = ScoreTuning.FlowCapacityCoins - carry;
+            double t = 50; // Reset sonrasi saat: seri saati sifir degil
+            Coins(flow, need - 1, t);
+            Assert.IsFalse(flow.FeverActive, "bir coin eksik");
+            flow.AddCoin(t + need * 0.1);
+            Assert.IsTrue(flow.FeverActive, "tam (75 - tasinan) coin sonra Fever");
+            Assert.AreEqual(FeverSec, flow.FeverRemaining, Eps);
+        }
+
+        // KIRILIR: Reset(startCoins) Fever'i, beklemeyi ya da kademeli kapasiteyi temizlemezse.
+        [Test]
+        public void ResetWithCarry_ClearsFeverCooldownAndCapacity()
+        {
+            var flow = new FlowMeter();
+            double t = FillToFever(flow);
+            flow.Tick(t + FeverSec);
+            Assert.IsTrue(flow.CoolingDown);
+            flow.Reset(10);
+            Assert.IsFalse(flow.CoolingDown);
+            Assert.IsFalse(flow.FeverActive);
+            Assert.AreEqual(0, flow.FeversThisRun);
+            Assert.AreEqual(ScoreTuning.FlowCapacityCoins, flow.Capacity);
+            Assert.AreEqual(10f / ScoreTuning.FlowCapacityCoins, flow.Fill01, 1e-6f);
+            flow.AddCoin(0.1); // bekleme yok: coin dolar
+            Assert.AreEqual(11f / ScoreTuning.FlowCapacityCoins, flow.Fill01, 1e-6f);
+        }
+
+        // KIRILIR: tasinan coin uzun beklemede (seri saati sifirken) erirse.
+        [Test]
+        public void ResetWithCarry_NotErodedBeforeFirstCoin()
+        {
+            var flow = new FlowMeter();
+            flow.Reset(20);
+            flow.Tick(1000.0);
+            Assert.AreEqual(20f / ScoreTuning.FlowCapacityCoins, flow.Fill01, 1e-6f);
+            flow.AddCoin(1000.1);
+            Assert.AreEqual(21f / ScoreTuning.FlowCapacityCoins, flow.Fill01, 1e-6f);
+        }
+
+        // KIRILIR: negatif/sifir/asiri baslangic degeri gostergeyi bozarsa (negatif doluluk, tasarak tek basina Fever).
+        [Test]
+        public void ResetWithCarry_ZeroNegativeAndHugeValues_AreSafe()
+        {
+            var flow = new FlowMeter();
+            flow.Reset(0);
+            Assert.AreEqual(0f, flow.Fill01, 1e-6f);
+            flow.Reset(-5);
+            Assert.AreEqual(0f, flow.Fill01, 1e-6f);
+            flow.AddCoin(0);
+            Assert.AreEqual(1f / ScoreTuning.FlowCapacityCoins, flow.Fill01, 1e-6f);
+
+            flow.Reset(ScoreTuning.FlowCapacityCoins);
+            Assert.IsFalse(flow.FeverActive, "tasima tek basina Fever baslatmaz");
+            Assert.AreEqual((ScoreTuning.FlowCapacityCoins - 1f) / ScoreTuning.FlowCapacityCoins, flow.Fill01, 1e-6f);
+            flow.Reset(int.MaxValue);
+            Assert.IsFalse(flow.FeverActive);
+            Assert.Less(flow.Fill01, 1f);
+            Assert.AreEqual(0, new FlowMeter().CarryOverCoins);
+        }
+
         // KIRILIR: Reset yarim seriyi (Fever'siz) sifirlamazsa.
         [Test]
         public void Reset_ClearsPartialStreak()
