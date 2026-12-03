@@ -24,6 +24,8 @@ namespace Bendrunner.Tests.Chunks
     /// govde vagon kolonuna degiyor, merkez guverte disinda, vagona yaklasiyor ve ayak ust yuzun 0,05 m altinda = olum;
     /// merkez yandan vagon kolonuna gecerse (rampanin ustunden ziplayarak bile) olum, yalniz komsu guverteden guverte
     /// yuksekliginde duz guverteye gecis serbest.
+    /// Coin hedefi (CanCollect): yol, bir adimda oyuncu kapsulu (yaricap 0,5, boy h) coin kuresine (yaricap 0,5) degerse
+    /// coin'i "almis" sayilir; arama ancak coin alinip dizinin sonuna dek yasanirsa basarili (suzulmesiz).
     /// </summary>
     public sealed class PlayerSim
     {
@@ -65,6 +67,9 @@ namespace Bendrunner.Tests.Chunks
         private int _totalSteps;
         private int _wpStep = -1, _wpLane;
         private bool _stopAtWp;
+        private bool _coinMode;
+        private float _coinX, _coinY, _coinZ;
+        private const float PickReach = 1f - 0.05f;   // kapsul yaricapi 0,5 + coin tetik yaricapi 0,5, 5 cm temkin
 
         /// <summary>Kuralin iddia ettigi nokta: parcanin cikis penceresi basi (sonu - 4,5 m), oyuncu orada seritte yerlesik.</summary>
         public const float ExitWindowMeters = 4.5f;
@@ -136,6 +141,20 @@ namespace Bendrunner.Tests.Chunks
             return true;
         }
 
+        /// <summary>
+        /// Oyuncu (suzulmesiz) coin'i (dizi koordinati: x yol merkezinden, z ilk parcanin basindan, y yoldan) alip
+        /// dizinin sonuna dek yasayabilir mi?
+        /// </summary>
+        public static bool CanCollect(IList<ChunkMeta> chunks, float speed, float coinX, float coinZ, float coinY)
+        {
+            PlayerSim sim = new PlayerSim(chunks, speed, false);
+            sim._coinMode = true;
+            sim._coinX = coinX;
+            sim._coinZ = coinZ;
+            sim._coinY = coinY;
+            return sim.AnyLane();
+        }
+
         private bool AnyLane()
         {
             for (int lane = 0; lane < 3; lane++)
@@ -155,6 +174,7 @@ namespace Bendrunner.Tests.Chunks
             public float Base;               // Air: kalkis zemini (yorunge buna gore)
             public AirKind Air;
             public int Since;                // inisten beri adim (tepki payi)
+            public bool Got;                 // coin hedefi alindi
         }
 
         private long Key(int step, State s)
@@ -169,12 +189,13 @@ namespace Bendrunner.Tests.Chunks
             k = k * 4 + (int)s.Air;
             if (s.Mode == Mode.Air) k = k * 512 + Math.Min(511, (int)Math.Round(s.Base * 100f));
             k = k * 64 + Math.Min(s.Since, _reactSteps);
+            if (_coinMode) k = k * 2 + (s.Got ? 1 : 0);
             return k;
         }
 
         private bool Search(int step, State s)
         {
-            if (step * _v * Dt >= _length) return true;
+            if (step * _v * Dt >= _length) return !_coinMode || s.Got;
             if (!_seen.Add(Key(step, s))) return false;
             for (int action = 0; action < 5; action++)
             {
@@ -191,7 +212,12 @@ namespace Bendrunner.Tests.Chunks
                         if (n.Lane != _wpLane || n.Switch < _cmdSteps) { alive = false; break; }
                         if (_stopAtWp) return true;
                     }
-                    if (k * _v * Dt >= _length) return true;
+                    if (k * _v * Dt >= _length)
+                    {
+                        if (!_coinMode || n.Got) return true;
+                        alive = false;
+                        break;
+                    }
                 }
                 if (alive && Search(k, n)) return true;
             }
@@ -351,7 +377,19 @@ namespace Bendrunner.Tests.Chunks
                         break;
                 }
             }
+            if (_coinMode && !s.Got) s.Got = Touches(x, y, h, z);
             return true;
+        }
+
+        // Kapsul (merkez ekseni [y + r, y + h - r]) ile coin kuresi arasi uzaklik < PickReach.
+        private bool Touches(float x, float y, float h, float z)
+        {
+            float dx = x - _coinX, dz = z - _coinZ;
+            if (Math.Abs(dz) >= PickReach || Math.Abs(dx) >= PickReach) return false;
+            float lo = y + Radius, hi = y + Math.Max(h - Radius, Radius);
+            float py = _coinY < lo ? lo : (_coinY > hi ? hi : _coinY);
+            float dy = _coinY - py;
+            return dx * dx + dy * dy + dz * dz < PickReach * PickReach;
         }
 
         // Havadan inis: onceki adimdaki yukseklik simdiki zeminin en cok bir tirmanma adimi altindaysa (ustten ya da

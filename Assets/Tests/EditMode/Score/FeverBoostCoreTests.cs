@@ -128,7 +128,7 @@ namespace Bendrunner.Tests.Score
             Assert.AreEqual(6.0, ScoreTuning.FlowCooldownSeconds, "tasarim ayari ~6 sn");
         }
 
-        // KIRILIR: kapasite kademeli artmazsa (100, 110, 115 tavan), Reset'te ilk degere donmezse ya da
+        // KIRILIR: kapasite kademeli artmazsa (ilk, ikinci, tavan), Reset'te ilk degere donmezse ya da
         // sersemleme indirmesi (Drain) kapasiteyi sifirlarsa.
         [Test]
         public void Capacity_Tiered_ResetToFirst_DrainKeepsTier()
@@ -145,14 +145,16 @@ namespace Bendrunner.Tests.Score
                 now += ScoreTuning.FeverMaxTotalSeconds + ScoreTuning.FlowCooldownSeconds + 0.1;
                 flow.Tick(now);
             }
-            CollectionAssert.AreEqual(new[] { 100, 110, 115, 115, 115, 115 }, seen);
+            int first = ScoreTuning.FlowCapacityCoins, second = ScoreTuning.FlowCapacitySecondCoins, max = ScoreTuning.FlowCapacityMaxCoins;
+            CollectionAssert.AreEqual(new[] { first, second, System.Math.Min(second + ScoreTuning.FlowCapacityStepCoins, max), max, max, max }, seen);
+            Assert.Less(first, second, "ilk Fever daha az coin ister");
 
             for (int i = 0; i < 20; i++) { now += 0.05; flow.AddCoin(now); }
             int lost = flow.Drain(now, 0.7);
             Assert.AreEqual(6, lost, "20 -> 14");
-            Assert.AreEqual(14f / 115f, flow.Fill01, 1e-6f, "kapasite (115) korundu");
+            Assert.AreEqual(14f / max, flow.Fill01, 1e-6f, "kapasite (tavan) korundu");
             flow.Reset();
-            Assert.AreEqual(100, flow.Capacity, "olum / yeni kosu: ilk kapasite");
+            Assert.AreEqual(first, flow.Capacity, "olum / yeni kosu: ilk kapasite");
         }
 
         // KIRILIR: Fever bitince seviye 0'a / Refill 0'a donmezse ya da sonraki Fever eski seviyeyle baslarsa.

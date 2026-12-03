@@ -6,7 +6,8 @@ namespace Bendrunner.Core.Chunks
     /// <summary>
     /// Kalip + kural ile parca uretici. System.Random(seed): ayni tohum + ayni cagri dizisi = ayni dunya.
     ///  - Standart parca 19 m: [5, 14] penceresine 1-2 kalip; iki kalip arasi &gt;= v_max x ReactSeconds.
-    ///  - Set-piece: kalip parcanin tamamidir; uzunluk 38 ya da 57 m (kalip ve hava pencereleri sigmali);
+    ///  - Set-piece: kalip parcanin tamamidir; uzunluk 38 ya da 57 m (kalip ve hava pencereleri sigmali); ziplama ritmi
+    ///    kaliplarinda (Phrase.JumpRhythm) satir z'leri en yuksek kanit hizindan olceklenir;
     ///    bolge basina set-piece metre butcesi ZoneRules.SetPieceBudgetMeters (ogreticiler dahil); set-piece bolge
     ///    kapisini asmaz (sigmazsa siradaki kalip).
     ///  - Kanit: her aday ProofSpeeds(v) hizlarinin HEPSINDE PassabilityRules.IsPassableAfter (gecmis parcalarla)
@@ -61,6 +62,7 @@ namespace Bendrunner.Core.Chunks
         private int _autoZone = -1;
         private int _autoChunkInZone;
         private int _budgetZone = -1;
+        private int _zone = 1;
         private float _setPieceMetersInZone;
 
         /// <summary>Hicbir aday uygun degilse donen, her zaman gecilebilir yedek parca (19 m).</summary>
@@ -79,7 +81,7 @@ namespace Bendrunner.Core.Chunks
         public bool FeverActive { get; set; }
 
         /// <summary>
-        /// Vagon kaliplari (ObstacleKind.Wagon) uretilsin mi? Varsayilan false: dunya katmani (WagonFactory, GroundField
+        /// Vagon kaliplari (ObstacleKind.Wagon) ve ziplama ritmi kaliplari (Phrase.JumpRhythm) uretilsin mi? Varsayilan false: dunya katmani (WagonFactory, GroundField
         /// besleme, oyuncu zemini) gelene dek eski dunya birebir ayni kalir (false iken rastgele dizi de degismez).
         /// GameWiring.WireWagons vagon dunyasini bagladiginda true yapar.
         /// </summary>
@@ -145,6 +147,7 @@ namespace Bendrunner.Core.Chunks
             if (!(speed > 0f)) throw new ArgumentOutOfRangeException("speed", "Hiz > 0 olmali.");
             if (zone < 1) throw new ArgumentOutOfRangeException("zone");
             float difficulty = ClampDifficulty(difficulty01);
+            _zone = zone;
             _speedCount = FillProofSpeeds(speed, _speeds);
             int biome = ZoneRules.BiomeOfZone(zone);
             if (zone != _budgetZone)
@@ -326,6 +329,7 @@ namespace Bendrunner.Core.Chunks
             if (!loop && !p.InBiome(biome)) return false;
             if (!dropAllowed && ContainsDrop(p)) return false;
             if (!_wagonsAllowed && ContainsWagon(p)) return false;
+            if (!WagonsEnabled && p.JumpRhythm) return false; // ziplama ritmi de yeni dunya katmaninda; kapaliyken eski dunya birebir
             return !_lastBases.Contains(p.BaseId);
         }
 
@@ -372,8 +376,14 @@ namespace Bendrunner.Core.Chunks
             _obsBuffer.Clear();
             for (int i = 0; i < p.Items.Count; i++)
             {
-                _obsBuffer.Add(ToObstacle(p.Items[i], 0f, vMax));
-                end = Math.Max(end, p.Items[i].ZEnd + PassabilityTuning.PhraseWindowStart);
+                // Ziplama ritmi: Z saniye; satir RhythmStartMeters + Z (vMax + pay) metrede (ilk bolgede RhythmEarlyScale ile genis).
+                PhraseItem it = p.Items[i];
+                float beat = _zone <= PassabilityTuning.RhythmEarlyMaxZone ? PassabilityTuning.RhythmEarlyScale : 1f;
+                float offset = p.JumpRhythm
+                    ? PassabilityTuning.RhythmStartMeters + it.Z * beat * (vMax + PassabilityTuning.RhythmSpeedPad) - it.Z
+                    : 0f;
+                _obsBuffer.Add(ToObstacle(it, offset, vMax));
+                end = Math.Max(end, it.ZEnd + offset + PassabilityTuning.PhraseWindowStart);
             }
             _windowBuffer.Clear();
             PassabilityRules.ComputeAirWindows(_obsBuffer, vMax, _windowBuffer);

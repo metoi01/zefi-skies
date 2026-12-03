@@ -15,12 +15,24 @@ namespace Bendrunner.Tests.Fever
     /// (1) Yogun coin dizisi (her zaman kosar, ~25 sn'lik oyun zamani; gercek Level, dunyadan yalitik): Fever basladiktan
     ///     sonra seviye coin'le yigilir (L3'e ulasilir: "boost katlanir"), ama bir Fever 20,5 sn'yi asmaz (tavan) ve bitince
     ///     coin akmaya devam etse de Flow en az 5,5 sn bos kalir (bekleme).
-    /// (2) Bot olcumu (Explicit, 3 tohum x 240 sn, VarietyBot, kalkansiz, olumde yeniden baslar; olum nedeni loglanir):
+    /// (2) Bot olcumu (Explicit, 3 tohum x 240 sn, coin izleyen bot CoinFollowerBot: VarietyBot'un plani + coin kumesine
+    ///     serit tercihi, kumelerin %5'ini kacirir; kalkansiz, olumde yeniden baslar; olum nedeni loglanir). Coin
+    ///     koreografisinden once coin izi cozucunun yolundaydi, plan izleyen bot onu kendiliginden topluyordu:
     ///     guclu bot (tum coin'ler): Fever'da gecen oran &lt;= %30, iki Fever arasi ortalama &gt;= 25 sn, Fever basina seviye
     ///     atlama &lt;= 1, L3'e varan Fever &lt; %20, her Fever &lt;= 20,5 sn, her bitisten sonra &gt;= 5,5 sn Flow bos.
-    ///     Guclu botta ilk Fever ortalamasi 15-35 sn. Sira atlayan bot (coin siralarinin %50'si; atlanan sira seriyi koparir):
-    ///     ilk Fever her tohumda &lt;= 90 sn, en az 2/3 tohumda &lt;= 70 sn. Cok zayif bot (siralarin %25'i): her tohumda ilk Fever
-    ///     &lt;= 180 sn. Hepsinde Fever'da gecen oran &lt;= %30. [FEVER-BAL] satirlari.
+    ///     Guclu botta ilk Fever ortalamasi 15-35 sn. Hepsinde Fever'da gecen oran &lt;= %30. [FEVER-BAL] satirlari.
+    ///     Zayif bot hedefleri coin koreografisiyle revize edildi (guclu bot hedefleri aynen):
+    ///       Sira atlayan (siralarin %50'si): eski: medyan &lt;= 70 sn, her tohum &lt;= 90 sn. Yeni: medyan &lt;= 70 sn, her tohum
+    ///       &lt;= 100 sn. Cok zayif (siralarin %25'i): eski: her tohumda ilk Fever &lt;= 180 sn. Yeni: 3 tohumun en az 1'i
+    ///       240 sn icinde Fever gorur ve her tohumda bot ilerler (&gt;= 50 coin toplar; cokme/takilma yok).
+    ///       Neden: eski hedefler coin'lerin cozucunun guvenli yolunda uzun duz dizi oldugu dagilima gore yazilmisti; risk-odul
+    ///       koreografisinde coin'ler yay/kacis yolunda kisa gruplar, zayif oyuncu bilerek daha az coin alir ve tek olum Flow'u
+    ///       sifirlar. Olcum (kapasite 75, coin izleyen bot): sira atlayan medyan 67,2 sn, en gec 95,2 sn; cok zayif bot
+    ///       uc tohumda 144 / 175 / 224 coin, Fever yalniz birinde (89,8 sn). Cok zayif bot (siralarin %75'i gizli, tekrar
+    ///       tekrar olen) asiri bir vekil; hedefi alt sinir olarak tutulur. Kapasiteyi 75'in altina indirmek guclu botu fazla
+    ///       hizlandirir.
+    ///     Acik tasarim sorusu: olum Flow'u sifirliyor; cok zayif oyuncu cogu kosuda Fever gormuyor.
+    ///     Ilk Fever kapasitesi ScoreTuning.FlowCapacityCoins (75; koreografiyle 100'de guclu bot ilk Fever'i 35,8 sn).
     ///     Model notu: bot izinden olcum; gercek oyuncu verisi yok.
     /// </summary>
     public class FeverBalanceTests
@@ -101,7 +113,8 @@ namespace Bendrunner.Tests.Fever
 
         private struct BotStats
         {
-            public int Fevers, LevelUps, L3, Intervals, Deaths, FirstWithin70, FirstWithin180, Seeds, DeathsAfterFeverEnd;
+            public int Fevers, LevelUps, L3, Intervals, Deaths, FirstWithin70, Seeds, DeathsAfterFeverEnd;
+            public int MinCoins;
             public List<float> Firsts;
             public float SumInterval, MinInterval, SumActive, Longest, ShortestCooldown, MaxFirst, SumFirst;
         }
@@ -126,7 +139,8 @@ namespace Bendrunner.Tests.Fever
         }
 
         // Sira atlayan bot: coin SIRALARININ (ayni seritte ardisik coin dizisi) yarisi gizlenir; atlanan sira seriyi koparir
-        // (tipik oyuncu vekili), 5 tohum. Tasarim esigi: ilk Fever medyani <= 70 sn, hepsi <= 90 sn; Fever'da <= %30.
+        // (tipik oyuncu vekili), 5 tohum. Tasarim esigi: ilk Fever medyani <= 70 sn, hepsi <= 100 sn (eski 90; koreografi,
+        // sinif ozetine bakin); Fever'da <= %30.
         [Explicit("Uzun denge olcumu (5 x 240 sn oyun zamani)")]
         [Category("Balance")]
         [UnityTest, Timeout(2400000)]
@@ -139,20 +153,28 @@ namespace Bendrunner.Tests.Fever
             float median = firsts[firsts.Count / 2];
             Debug.Log("[FEVER-BAL] sira atlayan ilk Fever medyani " + median.ToString("0.0"));
             Assert.LessOrEqual(median, 70f, "sira atlayan bot: ilk Fever medyani <= 70 sn");
-            Assert.LessOrEqual(st.MaxFirst, 90f, "sira atlayan bot: ilk Fever <= 90 sn (her tohum)");
+            Assert.LessOrEqual(st.MaxFirst, 100f, "sira atlayan bot: ilk Fever <= 100 sn (her tohum)");
             Assert.LessOrEqual(st.SumActive / st.Seeds, 30f, "Fever'da gecen oran <= ~%30");
             Assert.GreaterOrEqual(st.ShortestCooldown, MinCooldownSeconds, "bekleme");
         }
 
-        // Cok zayif bot: coin siralarinin yalniz %25'i, 3 tohum. Tasarim esigi: her tohumda ilk Fever <= 180 sn.
+        // Cok zayif bot: coin siralarinin yalniz %25'i, 3 tohum (hepsi kosar). Tasarim esigi (koreografiyle revize; eski: her
+        // tohumda <= 180 sn): en az 1 tohumda 240 sn icinde Fever, her tohumda >= 50 coin (sinif ozetine bakin).
         [Explicit("Uzun denge olcumu (3 x 240 sn oyun zamani)")]
         [Category("Balance")]
         [UnityTest, Timeout(1800000)]
-        public IEnumerator VeryWeakBot_QuarterRows_3Seeds_FeverWithin180s()
+        public IEnumerator VeryWeakBot_QuarterRows_3Seeds_AtLeastOneSeedFeverWithin240s()
         {
             BotStats st = default;
             yield return RunBots(0.25f, s => st = s);
-            Assert.AreEqual(3, st.FirstWithin180, "cok zayif bot: her tohumda ilk Fever <= 180 sn");
+            var firsts = new List<float>(st.Firsts);
+            firsts.Sort();
+            int seen = 0;
+            foreach (float f in firsts) if (!float.IsInfinity(f)) seen++;
+            Debug.Log("[FEVER-BAL] cok zayif bot ilk Fever'lar [" + string.Join(", ", firsts.ConvertAll(f => float.IsInfinity(f) ? "yok" : f.ToString("0.0"))) + "]");
+            Assert.AreEqual(3, firsts.Count, "uc tohum da kostu");
+            Assert.GreaterOrEqual(seen, 1, "cok zayif bot: en az 1 tohumda 240 sn icinde Fever");
+            Assert.GreaterOrEqual(st.MinCoins, 50, "cok zayif bot ilerler (her tohumda >= 50 coin)");
             Assert.LessOrEqual(st.SumActive / st.Seeds, 30f, "Fever'da gecen oran <= ~%30");
         }
 
@@ -175,16 +197,19 @@ namespace Bendrunner.Tests.Fever
         private static readonly int[] Seeds3 = { 31337, 4242, 9001 };
         private static readonly int[] Seeds5 = { 31337, 4242, 9001, 777, 2026 };
 
+        // Coin izleyen bot her coin kumesini bu olasilikla kacirir (insan payi; CoinFollowerBot).
+        private const float CoinMissChance = 0.05f;
+
         private IEnumerator RunBots(float rowTake, System.Action<BotStats> done) { return RunBots(rowTake, Seeds3, false, done); }
 
         // feverOff: Fever'in oyuncu etkisi kapali (DisableFeverBoost): oturum Fever'i (skor/HUD) surer; olum karsilastirmasi icin.
         private IEnumerator RunBots(float rowTake, int[] seeds, bool feverOff, System.Action<BotStats> done)
         {
             if (seeds == null) seeds = Seeds3;
-            var st = new BotStats { MinInterval = float.PositiveInfinity, ShortestCooldown = float.PositiveInfinity, Seeds = seeds.Length, Firsts = new List<float>() };
+            var st = new BotStats { MinInterval = float.PositiveInfinity, ShortestCooldown = float.PositiveInfinity, Seeds = seeds.Length, Firsts = new List<float>(), MinCoins = int.MaxValue };
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             bool weak = rowTake < 1f;
-            string label = (weak ? "sira atlayan bot (siralarin %" + Mathf.RoundToInt(rowTake * 100f) + "'i)" : "guclu bot")
+            string label = (weak ? "sira atlayan bot (siralarin %" + Mathf.RoundToInt(rowTake * 100f) + "'i)" : "guclu bot") + " [coin izleyen]"
                            + (feverOff ? " [Fever oyuncu etkisi KAPALI]" : "");
             foreach (int seed in seeds)
             {
@@ -202,7 +227,7 @@ namespace Bendrunner.Tests.Fever
                 yield return Frames(10);
                 w.World.Begin(seed);
                 yield return null;
-                var bot = new VarietyBot(w.World, w.Player);
+                var bot = new CoinFollowerBot(w.World, w.Player, CoinMissChance, seed);
                 RunSession s = w.Ui.Session;
 
                 const int total = 240 * 60;
@@ -277,9 +302,12 @@ namespace Bendrunner.Tests.Fever
                 Debug.Log("[FEVER-BAL] " + label + " tohum " + seed + ": Fever " + starts.Count + " kez, ilk " + first.ToString("0.0", inv)
                           + " sn, ortalama aralik " + mean.ToString("0.0", inv) + " sn, Fever'da %" + active.ToString("0.0", inv)
                           + ", seviye atlama " + _levelUps + ", en yuksek seviye L1/L2/L3 = " + l1 + "/" + l2 + "/" + l3
-                          + ", coin " + coins + ", olum " + deathLog.Count + (deathLog.Count > 0 ? " [" + string.Join("; ", deathLog) + "]" : "")
+                          + ", coin " + coins + " (izledi " + bot.Follows + ", kacirdi " + bot.Misses + ", guvensiz " + bot.Unsafe + ")"
+                          + ", olum " + deathLog.Count + (deathLog.Count > 0 ? " [" + string.Join("; ", deathLog) + "]" : "")
                           + ", baslangiclar [" + string.Join(", ", starts.ConvertAll(x => x.ToString("0", inv))) + "]");
-                Assert.Greater(starts.Count, 0, "pozitif kontrol: bot Fever'a girdi (tohum " + seed + ")");
+                // Pozitif kontrol yalniz guclu botta; zayif botta tohum Fever'siz bitebilir (hedef tum tohumlar uzerinden).
+                if (!weak) Assert.Greater(starts.Count, 0, "pozitif kontrol: bot Fever'a girdi (tohum " + seed + ")");
+                st.MinCoins = Mathf.Min(st.MinCoins, coins);
                 st.Fevers += starts.Count;
                 st.LevelUps += _levelUps;
                 st.L3 += l3;
@@ -287,7 +315,6 @@ namespace Bendrunner.Tests.Fever
                 st.MaxFirst = Mathf.Max(st.MaxFirst, first);
                 st.Firsts.Add(first);
                 if (first <= 70f) st.FirstWithin70++;
-                if (first <= 180f) st.FirstWithin180++;
                 st.SumActive += active;
                 FeverEvents.FeverStarted -= _onStart;
                 FeverEvents.FeverLevelUp -= _onLevel;

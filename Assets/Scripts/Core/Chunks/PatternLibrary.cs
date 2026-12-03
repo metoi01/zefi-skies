@@ -116,6 +116,18 @@ namespace Bendrunner.Core.Chunks
             all.Add(Set("W_ClimbOrDodge", 1, ZoneRules.WagonMinZone, b2 | b3 | b4 | b5, false, CoinRecipe.Trail,
                 Wagon(1, 5f, 17f), L(0, 10f), H(2, 16f)));
 
+            // ---- Ziplama ritmi (bolge 2+, set-piece, biyomlar arasi ortak; Phrase.JumpRhythm: Z saniye) ----
+            // Tam genislik satirlar: her satir ziplama (ya da egilme) ister; satir araligi hizla olceklenir.
+            // Cift ziplama: iki Low satiri arasi T_air + JumpChainPad (1,42 sn) x (vMax + pay) = her kanit hizinda ziplama
+            // menzili; kosu hizinda (vMax &lt;= 1,3 v) iniste ~0,2-0,6 sn kosup yeniden ziplanir.
+            // Ziplama-egilme: Low ortasindan High basina 0,5 T_air + RhythmReactSeconds (inis + 0,8 sn tepki).
+            // Uclu ziplama 57 m'ye yalniz vMax &lt;= 15,4'te (v &lt; 12) sigar: oyunda cikmaz, eklenmedi.
+            float jumpBeat = PassabilityTuning.JumpAirTime + PassabilityTuning.JumpChainPad;
+            float hopDuckBeat = 0.5f * PassabilityTuning.JumpAirTime + PassabilityTuning.RhythmReactSeconds;
+            int b2to5 = b2 | b3 | b4 | b5;
+            all.Add(Rhythm("R_DoubleHop", 1, b2to5, L(0, 0f), L(1, 0f), L(2, 0f), L(0, jumpBeat), L(1, jumpBeat), L(2, jumpBeat)));
+            all.Add(Rhythm("R_HopDuck", 1, b2to5, L(0, 0f), L(1, 0f), L(2, 0f), H(0, hopDuckBeat), H(1, hopDuckBeat), H(2, hopDuckBeat)));
+
             // ---- Ogretici kaliplar (bolge basindaki ilk 2 parca; tek eleman, tier 0) ----
             all.Add(TutStd("B2_Tut_Gap", 2, b2, Gap(1, 0f, g4)));
             all.Add(Set("B2_Tut_Spring", 0, 2, b2, true, CoinRecipe.Arc, Spring(1, 0f)));
@@ -191,6 +203,11 @@ namespace Bendrunner.Core.Chunks
         private static Phrase TutStd(string id, int minZone, int mask, params PhraseItem[] items)
         {
             return new Phrase(id, id, 0, minZone, mask, false, true, CoinRecipe.Trail, items);
+        }
+
+        private static Phrase Rhythm(string id, int tier, int mask, params PhraseItem[] items)
+        {
+            return new Phrase(id, id, tier, 2, mask, true, false, CoinRecipe.Arc, items, true);
         }
 
         private static Phrase Set(string id, int tier, int minZone, int mask, bool tutorial, CoinRecipe coins, params PhraseItem[] items)

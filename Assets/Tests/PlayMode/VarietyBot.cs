@@ -55,6 +55,16 @@ namespace Bendrunner.Tests.Variety
         private float _plannedUntil;
         private int _endLane;
 
+        /// <summary>
+        /// Istege bagli serit secici (coin izleyen bot, CoinFollowerBot): (oyuncu z, hiz, planin seridi) -&gt; olunmasi
+        /// istenen serit. null iken davranis aynen eski plan izleyen bot. Atanmissa bot plan yerine bu seride gider ve
+        /// ziplama/egilme kararlarinda o anki seridinin engellerini de hesaba katar.
+        /// </summary>
+        public System.Func<float, float, int, int> LaneChooser;
+
+        private float _lastLaneCommandTime = float.MinValue;
+        private const float LaneCommandGapSeconds = 0.25f; // iki serit komutu arasi (insan girdisi)
+
         public int Commands { get; private set; }
         public int PlanFailures { get; private set; }
         public int Jumps { get; private set; }
@@ -186,9 +196,29 @@ namespace Bendrunner.Tests.Variety
                 }
                 else if (pz <= s.Z1) target = s.Lane;
             }
+            if (LaneChooser != null)
+            {
+                int planLane = target >= 0 ? target : PlanLaneAt(pz);
+                if (planLane < 0) planLane = _p.LaneTarget;
+                target = LaneChooser(pz, Mathf.Max(1f, _p.forwardSpeed), planLane);
+                // Iki serit komutu arasi en az serit degisimi suresi (insan girdisi; PlayerSim ile ayni).
+                if (Time.time - _lastLaneCommandTime < LaneCommandGapSeconds) return;
+            }
             if (target < 0 || _p.LaneTarget == target) return;
             Issue(target < _p.LaneTarget ? InputCommand.LaneLeft : InputCommand.LaneRight);
+            _lastLaneCommandTime = Time.time;
             LaneSwitches++;
+        }
+
+        // Planin z'deki seridi (serit degisimi suruyorsa hedef serit); plan yoksa -1.
+        private int PlanLaneAt(float z)
+        {
+            for (int i = 0; i < _plan.Count; i++)
+            {
+                PlanStep s = _plan[i];
+                if (z >= s.Z0 && z <= s.Z1) return s.ToLane;
+            }
+            return -1;
         }
 
         private readonly List<ObstacleInfo> _inLane = new List<ObstacleInfo>();
@@ -259,6 +289,9 @@ namespace Bendrunner.Tests.Variety
                         if (IsDuck(d) && d.ZEnd + PlayerTuning.Radius > pz) early = Mathf.Max(early, d.ZEnd + PlayerTuning.Radius + 0.2f - 0.3f);
                     }
                     float takeoff = Mathf.Min(late, early + 0.3f);
+                    // Coin izleyen: ziplama engel kumesinin ortasina gore (coin yayi orada); pencere icinde kalir.
+                    if (LaneChooser != null)
+                        takeoff = Mathf.Min(late, Mathf.Max(early + 0.3f, 0.5f * (o.ZStart + _inLane[last].ZEnd) - 0.5f * airSpan));
                     if (pz < takeoff) continue;
                     Issue(InputCommand.Jump);
                     // Ziplama reddedildiyse (ornegin tunel tavaninin altinda egik) sonraki karede yeniden dene.
@@ -285,6 +318,7 @@ namespace Bendrunner.Tests.Variety
         // Plan z'de bu seritte mi (serit degisimi suruyorsa kaynak ya da hedef serit)?
         private bool PlannedIn(int lane, float z)
         {
+            if (LaneChooser != null) return lane == _p.LaneTarget; // secici: yalniz gidilen seridin engelleri (plan seridi degil)
             for (int i = 0; i < _plan.Count; i++)
             {
                 PlanStep s = _plan[i];

@@ -108,8 +108,15 @@ namespace Bendrunner.Core.Chunks
         /// <summary>Bolge basinda yeni mekanigin ogretici kalibi (genel havuza girmez).</summary>
         public bool Tutorial { get; private set; }
 
+        /// <summary>
+        /// Ziplama ritmi set-piece'i: oge Z'leri metre degil SANIYE (ilk satirdan); PatternComposer satiri
+        /// RhythmStartMeters + Z x (vMax + RhythmSpeedPad) metreye koyar (vMax = en yuksek kanit hizi). Boylece ardisik
+        /// ziplamalar her hizda ziplama menzilinde (v (T_air + JumpChainPad)) kalir.
+        /// </summary>
+        public bool JumpRhythm { get; private set; }
+
         public Phrase(string id, string baseId, int tier, int minZone, int biomeMask, bool setPiece, bool tutorial,
-            CoinRecipe coins, IEnumerable<PhraseItem> items)
+            CoinRecipe coins, IEnumerable<PhraseItem> items, bool jumpRhythm = false)
         {
             if (string.IsNullOrEmpty(id)) throw new ArgumentException("Id bos olamaz.", "id");
             if (tier < ChunkMeta.MinTier || tier > ChunkMeta.MaxTier) throw new ArgumentOutOfRangeException("tier");
@@ -128,6 +135,7 @@ namespace Bendrunner.Core.Chunks
             SetPiece = setPiece;
             Tutorial = tutorial;
             Coins = coins;
+            JumpRhythm = jumpRhythm;
 
             float min = float.MaxValue, max = float.MinValue;
             for (int i = 0; i < _items.Length; i++)
@@ -148,7 +156,7 @@ namespace Bendrunner.Core.Chunks
         {
             PhraseItem[] items = new PhraseItem[_items.Length];
             for (int i = 0; i < items.Length; i++) items[i] = _items[i].Mirror();
-            return new Phrase(Id + "~m", BaseId, Tier, MinZone, BiomeMask, SetPiece, Tutorial, Coins, items);
+            return new Phrase(Id + "~m", BaseId, Tier, MinZone, BiomeMask, SetPiece, Tutorial, Coins, items, JumpRhythm);
         }
 
         /// <summary>Serit kaydirma varyanti (Id + "~sR" saga / "~sL" sola); bir oge sinir disina cikarsa null.</summary>
@@ -159,7 +167,7 @@ namespace Bendrunner.Core.Chunks
             {
                 if (!_items[i].TryShift(d, out items[i])) return null;
             }
-            return new Phrase(Id + (d > 0 ? "~sR" : "~sL"), BaseId, Tier, MinZone, BiomeMask, SetPiece, Tutorial, Coins, items);
+            return new Phrase(Id + (d > 0 ? "~sR" : "~sL"), BaseId, Tier, MinZone, BiomeMask, SetPiece, Tutorial, Coins, items, JumpRhythm);
         }
 
         /// <summary>Ogelerin serit/z/tur imzasi (yinelenen varyantlari elemek icin).</summary>
