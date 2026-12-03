@@ -171,13 +171,19 @@ namespace Bendrunner.Tests.Variety
                         Color32[] frame = Save(w.Pixel, W, H, "wagon_" + b + "_" + Slugs[b] + "_" + tags[d]);
                         if (d == 0)
                         {
-                            // Satir 520 eskiden govde yanini kesiyordu; rampa govdeden daraltilinca (yan kamalar iceride) o satir rampa bolgesine
-                            // dustu. Olcut ayni (yan yuz >= 34 px), olcum yan seritteki vagonun govde yanini da kapsayan 440-600 satirlarinin en iyisi.
+                            // Yalniz govde yani (rampa ve yanaklar haric): sol seritteki vagonun sag yan yuzunde, rampa bittikten 1-5 m sonraki
+                            // noktalar (panel ortasi, y 1,5) ekrana izdusurulur; o satirda noktayi iceren ardisik vagon pikseli sayilir.
+                            GameObject left = wagons[0];
                             int run = 0;
-                            for (int row = 440; row <= 600; row += 4) run = Mathf.Max(run, SideRun(frame, W, H, row, b));
-                            Debug.Log("[WAGON-SIDE] " + Slugs[b] + " telefon 440-600. satirlar yan yuz " + run + " px");
-                            // Tasarim hedefi >= 36 px (olculen 36-42, Gun batimi 36); esik 34: kare dithering'i 1-2 piksel oynatir, pay birakilir.
-                            Assert.GreaterOrEqual(run, 34, Slugs[b] + ": telefonda 440-600. satirlarda yan yuz >= 34 px (hedef 36)");
+                            for (float dz = 1f; dz <= 5f; dz += 1f)
+                            {
+                                Vector3 pt = left.transform.position + new Vector3(WagonFactory.HalfWidth, 1.5f, WagonFactory.RampLength + dz);
+                                int px, row;
+                                if (ToPng(w.Pixel, W, H, pt, out px, out row)) run = Mathf.Max(run, SideRunAt(frame, W, H, row, px, b));
+                            }
+                            Debug.Log("[WAGON-SIDE] " + Slugs[b] + " telefon govde yani (z > 6) " + run + " px");
+                            // Tasarim hedefi >= 36 px; esik 34: kare dithering'i 1-2 piksel oynatir, pay birakilir.
+                            Assert.GreaterOrEqual(run, 34, Slugs[b] + ": telefonda govde yani >= 34 px (hedef 36)");
                         }
 
                         if (d == 0)
@@ -361,28 +367,49 @@ namespace Bendrunner.Tests.Variety
             return dst;
         }
 
-        // Telefon karesinde (PNG satiri y, ustten) sol yarida en uzun "vagon yani" ardisik piksel sayisi: biyom boyasi, pencere, tekerlek
-        // ve koyu esik/kenar seridi (PixelToon golge bantlari: isik, ShadeMid ve ShadeDark carpanlari; RGB uzakligi <= 28).
-        private static int SideRun(Color32[] px, int W, int H, int pngRow, int biome)
+        // Dunya noktasinin kaydedilen PNG'deki yeri (Save ile ayni yerlesim: ic doku, tamsayi olcek, ortalanmis cerceve; satir ustten).
+        private static bool ToPng(PixelRenderer pixel, int W, int H, Vector3 world, out int px, out int row)
+        {
+            Vector3 vp = pixel.TargetCamera.WorldToViewportPoint(world);
+            RenderTexture rt = pixel.Texture;
+            RectInt v = pixel.Grid.Viewport;
+            int scale = pixel.Grid.Scale;
+            px = v.x + Mathf.FloorToInt(vp.x * rt.width) * scale + scale / 2;
+            int y = v.y + Mathf.FloorToInt(vp.y * rt.height) * scale + scale / 2;
+            row = H - 1 - y;
+            return vp.z > 0f && px >= 0 && px < W && row >= 0 && row < H;
+        }
+
+        // PNG satirinda (ustten) px sutununu iceren ardisik "vagon yani" piksel sayisi: govde boyasi, pencere, koyu esik/tekerlek
+        // (PixelToon golge bantlari: isik, ShadeMid ve ShadeDark carpanlari; RGB uzakligi <= 28). px vagon pikseli degilse 0.
+        private static int SideRunAt(Color32[] frame, int W, int H, int pngRow, int px, int biome)
+        {
+            int ty = H - 1 - pngRow;
+            int start = -1;
+            foreach (int dx in new[] { 0, -1, 1, -2, 2, -3, 3 }) // izdusum yuvarlamasi: yuzun kenarina dusen nokta icin +-3 px
+            {
+                int x = px + dx;
+                if (x >= 0 && x < W && IsSidePixel(frame[ty * W + x], biome)) { start = x; break; }
+            }
+            if (start < 0) return 0;
+            int x0 = start, x1 = start;
+            while (x0 > 0 && IsSidePixel(frame[ty * W + x0 - 1], biome)) x0--;
+            while (x1 < W - 1 && IsSidePixel(frame[ty * W + x1 + 1], biome)) x1++;
+            return x1 - x0 + 1;
+        }
+
+        private static bool IsSidePixel(Color32 c, int biome)
         {
             WagonFactory.Livery l = WagonFactory.LiveryFor(biome);
             Color32[] family = { l.Body, l.Window, Palette.ObstacleDark, Palette.Shadow, Palette.Ink };
             Vector3[] shades = { Vector3.one, new Vector3(0.86f, 0.83f, 0.92f), new Vector3(0.66f, 0.62f, 0.78f) };
-            int ty = H - 1 - pngRow, best = 0, cur = 0;
-            for (int x = 0; x < W / 2; x++)
-            {
-                Color32 c = px[ty * W + x];
-                bool side = false;
-                foreach (Color32 f in family)
-                    foreach (Vector3 k in shades)
-                    {
-                        float dr = c.r - f.r * k.x, dg = c.g - f.g * k.y, db = c.b - f.b * k.z;
-                        if (dr * dr + dg * dg + db * db <= 28f * 28f) side = true;
-                    }
-                cur = side ? cur + 1 : 0;
-                if (cur > best) best = cur;
-            }
-            return best;
+            foreach (Color32 f in family)
+                foreach (Vector3 k in shades)
+                {
+                    float dr = c.r - f.r * k.x, dg = c.g - f.g * k.y, db = c.b - f.b * k.z;
+                    if (dr * dr + dg * dg + db * db <= 28f * 28f) return true;
+                }
+            return false;
         }
     }
 }
