@@ -11,10 +11,11 @@ namespace Bendrunner.World
     /// on yuzu z = 0; vagon +z yonunde uzunlugu kadar uzanir (ObstacleFactory ile ayni sozlesme). Olculer tum biyomlarda
     /// ayni: genislik 3,4 m (WorldLayout.ObstacleWidth), ust yuz DeckTopY = 2,5 m, rampa 6 m.
     ///
-    /// Siluet her biyomda gercek bir vagon: uzun kutu govde (boyali yan panel, yatay kusak, pencere sirasi, koyu esik), altta iki
-    /// boji (her yanda iki altigen tekerlek; statik), iceride koyu alt sasi perdesi, rampasiz uclarda tampon ve kavrama. Cati duz ve
-    /// basilir; her 3 m'de ince enine kaburga seridi ve ortada uzunlamasina omurga seridi. Onde tahta yukleme rampasi (ahsap yuzey, tahta derzleri, egim boyunca koyu kenar
-    /// kirisi, altinda govde boyasinda kama, ucta lavanta basamak bandi).
+    /// Siluet her biyomda gercek bir vagon: uzun kutu govde (boyali yan panel, pencere sirasi, koyu esik), cati (gri tonlu duz
+    /// yuz, iki yanda govde boyasinda alcak omuz: kavisli cati izlenimi, ortada ince omurga cizgisi), altta iki boji (her yanda
+    /// iki koyu tekerlek, acik gobek; govdenin altindan tasar; statik), uclarda tampon, kavrama ve iki kucuk pencere. Onde
+    /// govdeden dar (%68) tahta yukleme rampasi: iki yanda govdenin on yuzu (pencere, tampon) gorunur; rampanin yan kamalari
+    /// govde boyasinda, ucunda koyu ahsap basamak bandi, uzerinde tahta derzleri.
     ///
     /// Mesh: (biyom, uzunluk, rampa bayraklari) basina TEK paylasilan mesh (onbellekli, havuzdaki tum vagonlar ayni mesh'i
     /// kullanir). Uzunluk olcekle DEGIL modulle verilir: on rampa (6 m) + n x 6 m guverte modulu (+ kalan kisa modul,
@@ -22,14 +23,9 @@ namespace Bendrunner.World
     /// ve rampa &lt;= 120 kose (dinamik toplu cizime uygun: tek renderer, tek malzeme).
     ///
     /// Malzeme: TEK PASS (DecorFactory.WorldDecorMaterial = Bendrunner/PixelToonPlain); WorldOutlined 2 pass YASAK.
-    /// Kontur yok: okunabilirlik renkten gelir. UST YUZ (TopColorFor) HICBIR yol rengiyle ayni degil: yolun kendi ailesi (krem/pembe/kenar
-    /// ve +-%8 turevleri) ust yuzun +-%8 araligini zaten dolduruyor, bu yuzden ust yuz biyom yolundan bagimsiz ayri ton:
-    /// ThemeData(Nane).IslandGrass x 1,08 (ada cimi dili: "basilir"), biyom isigina gore koyulasir (BiomeShade), her yol rengine karsi dE >= 15 (CIE76; testli).
-    /// Rampa yuzeyi ahsap (RampColorFor; ust-rampa dE >= 10), rampa tabaninda 0,3 m ObstacleLavender bant (basamak), rampa ucunda yolda 2 nokta (ust yuz rengi).
-    /// Guverte ust yuzunun iki kenarinda 0,40 m govde boyasinda cati seridi (rampada ObstacleDark), korkuluk YOK (korkuluk kenari
-    /// gizler); ustten bakista boyali kenar vagonun nerede basladigini ve govdeyle ayni arac oldugunu gosterir. YAN ve UC yuzler biyom boyasi
-    /// (LiveryFor: Sabah ahududu, Nane koyu nane, Gun batimi ahsap, Alacakaranlik buz mavisi, Gece lacivert) = carpilir; esik ve
-    /// tekerlekler engel ailesinin koyu tonlari. Renkler yalniz Palette/ThemeData.
+    /// Kontur yok: okunabilirlik renkten gelir. Nesne basina iki ana renk: govde boyasi ve cati (TopColorFor = govdenin gri
+    /// tonu; her yol rengine karsi dE >= 15, testli). Rampa ahsap (RampColorFor; cati-rampa dE >= 10). Renkler yalniz Palette/ThemeData.
+    /// Carpisma ve zemin modeli bu gorselden bagimsizdir (GroundField ve ObstacleFactory kutulari tam 3,4 m genislik).
     /// </summary>
     public static class WagonFactory
     {
@@ -51,63 +47,43 @@ namespace Bendrunner.World
         public const int MaxMeshVertices = 300;
         public const int MaxModuleVertices = 120;
 
-        /// <summary>
-        /// Ust yuz kenar seridi genisligi (m; tum biyomlar). Tasarimda 0,1 m; olcum: orta mesafede telefonda 1 pikselin altinda
-        /// kaliyordu. 0,25 m yan yuzu telefonda y=520'de 33 px, 0,35 m tam 36 px verdi (pay 0); serit yan yuzle ayni koyu ailede
-        /// okunur, 0,40 m ile toplam >= 38 px (hedef >= 36, pay >= 2 px).
-        /// </summary>
+        /// <summary>Cati omzu genisligi (m): cati duz yuzunun iki yaninda govde boyasinda egik serit (kenar telefonda okunur).</summary>
         public const float EdgeStripWidth = 0.40f;
 
-        /// <summary>Ust yuz renginin alindigi tema: Nane (ThemeData.At(1), "Nane ogle"); ThemeData sirasi testle dogrulanir.</summary>
-        public const int TopBaseBiome = 1;
+        /// <summary>Cati omzunun dis kenarda inis yuksekligi (m): kavisli vagon catisi izlenimi; yan panel bu kadar asagida biter.</summary>
+        public const float ShoulderDrop = 0.14f;
 
-        /// <summary>Ust yuz taban rengi: Nane IslandGrass x 1,08 (200, 248, 179): Nane'nin ust yuzu; Sabah'inki mavi kanalda %3 koyulasmis (BiomeBlue[0]).</summary>
-        public static Color32 TopBase { get { return RoadPalette.Scale(ThemeData.At(TopBaseBiome).IslandGrass, 1.08f); } }
+        /// <summary>Yan panelin ust kenari (omzun dis kenari).</summary>
+        public const float PanelTop = TopY - ShoulderDrop;
 
-        /// <summary>
-        /// Biyom isigina gore ust yuz carpani (TopBase x): Sabah 1 (mavi kanal 0,97), Nane 1, Gun batimi 0,92, Alacakaranlik 0,86, Gece 0,80. Tum biyomlarda ayni
-        /// RGB ekranin en parlak yuzeyi oluyordu (gercek ada cimleri cok daha koyu); koyu biyomlarda ust yuz koyulasir.
-        /// </summary>
+        /// <summary>Rampanin gorsel yari genisligi (m): govdenin ~%68'i; iki yanda govdenin on yuzu gorunur.</summary>
+        public const float RampHalf = 1.15f;
+
+        /// <summary>Biyom isigina gore rampa ahsabi carpani: Sabah 1, Nane 1, Gun batimi 0,92, Alacakaranlik 0,86, Gece 0,80.</summary>
         public static readonly float[] BiomeShade = { 1.00f, 1.00f, 0.92f, 0.86f, 0.80f };
 
-        /// <summary>
-        /// Koyu biyomlarda yalniz mavi kanal ek carpan (zeytine/sariya kayar): lime'i salt koyultmak RGB'yi adacayi (Accent #7FB48F) bolgesine
-        /// (uzaklik &lt;= 30) sokuyordu; telefon karelerinde Alacakaranlik kareleri %8,96 adacayi payi verdi (sinir %6). Nane degismez. Sabah: mavi kanal 0,97 (#C8F8B3 -> #C8F8AE, goz farki yok); gerekce: renkli uzak yolun
-        /// nane bandi (#BCF2C9) ile ust yuz/rampa dE 14,4/14,5 idi (< 15); 0,97 ile 16,9/16,0 (WagonRoadTintTests).
-        /// </summary>
-        public static readonly float[] BiomeBlue = { 0.97f, 1.00f, 0.90f, 0.85f, 0.85f };
+        /// <summary>Cati tonu: govde boyasinin cati grisine dogru karisimi (gri tonlu, govdeyle ayni aile).</summary>
+        public const float RoofGreyMix = 0.8f;
 
-        /// <summary>Biyomun ust yuz (guverte) rengi: her yol rengine karsi dE >= 15 (testli), adacayi (Accent) payina girmez.</summary>
+        /// <summary>Biyomun cati (guverte ust yuzu) rengi: govdenin gri tonu; her yol rengine karsi dE >= 15 (testli).</summary>
         public static Color32 TopColorFor(int biome)
         {
-            int i = ((biome % BiomeShade.Length) + BiomeShade.Length) % BiomeShade.Length;
-            Color32 c = TopBase;
-            float k = BiomeShade[i];
-            return new Color32(Channel(c.r, k), Channel(c.g, k), Channel(c.b, k * BiomeBlue[i]), 255);
+            return LiveryFor(biome).Roof;
         }
 
-        private static byte Channel(byte v, float f)
-        {
-            return (byte)Mathf.Clamp(Mathf.RoundToInt(v * f), 0, 255);
-        }
-
-        /// <summary>
-        /// Rampa yuzeyi: tahta yukleme rampasi (Palette.WagonRampWood), biyom isigina gore koyulasir (BiomeShade). Yesil guverteden
-        /// ayri okunur (ust-rampa dE >= 10), her yol rengine karsi dE >= 15 (testli).
-        /// </summary>
+        /// <summary>Rampa yuzeyi: tahta yukleme rampasi (Palette.WagonRampWood), biyom isigina gore koyulasir (BiomeShade).</summary>
         public static Color32 RampColorFor(int biome)
         {
-            int i = ((biome % BiomeShade.Length) + BiomeShade.Length) % BiomeShade.Length;
-            return RoadPalette.Scale(Palette.WagonRampWood, BiomeShade[i]);
+            return RoadPalette.Scale(Palette.WagonRampWood, BiomeShade[Wrap(biome)]);
         }
 
-        /// <summary>Cati kaburgasi ve rampa tahta derzi tonu: yuzey renginin %82'si (ince koyu serit).</summary>
+        /// <summary>Cati omurgasi ve rampa tahta derzi tonu: yuzey renginin %82'si (ince koyu serit).</summary>
         public const float LineShade = 0.82f;
 
-        /// <summary>Cati kaburgalari arasi (m): guverte basindan her 3 m'de bir enine serit; rampasiz uctaki son serit cati kapagi.</summary>
-        public const float RibSpacing = 3f;
+        /// <summary>Rampa ucundaki basamak bandi: rampa ahsabinin %80'i (bir ton koyu tahta).</summary>
+        public const float StepShade = 0.80f;
 
-        /// <summary>Rampa tabani (basamak) bandi kalinligi (m), tum genislik boyunca ObstacleLavender.</summary>
+        /// <summary>Rampa tabani (basamak) bandi kalinligi (m), rampa genisligi boyunca.</summary>
         public const float RampBandLength = 0.3f;
 
         private const float SeamHalf = 0.06f;
@@ -222,14 +198,13 @@ namespace Bendrunner.World
         // ------------------------------------------------------------------ boya (biyom basina)
 
         /// <summary>
-        /// Biyomun vagon boyasi: govde yan/uc paneli, kusak (yatay panel seridi), pencere ve (ahsap vagonda) tahta derzleri.
-        /// Siluet tum biyomlarda ayni (uzun kutu govde, boji tekerlekleri, pencere sirasi, tampon); yalniz renk ve malzeme ipucu degisir.
-        /// Renkler Palette/ThemeData'dan.
+        /// Biyomun vagon boyasi: govde (yan ve uc yuzler, cati omzu, rampa kamalari), cati (govdenin gri tonu), pencere ve (ahsap
+        /// vagonda) tek tahta derzi. Siluet tum biyomlarda ayni; yalniz renk degisir.
         /// </summary>
         public struct Livery
         {
             public Color32 Body;
-            public Color32 Trim;
+            public Color32 Roof;
             public Color32 Window;
             public bool Planks;
         }
@@ -238,48 +213,52 @@ namespace Bendrunner.World
         {
             switch (Wrap(biome))
             {
-                case 0: // Sabah: seker vagon, ahududu govde, krem kusak
-                    return new Livery { Body = Palette.WagonCandy, Trim = Palette.RoadCream, Window = Palette.Shadow };
-                case 1: // Nane: koyu nane govde, krem kusak
-                    return new Livery { Body = Palette.WagonMint, Trim = ThemeData.At(1).RoadCream, Window = Palette.Shadow };
-                case 2: // Gun batimi: acik ahsap vagon, tahta derzleri
-                    return new Livery { Body = Palette.WagonWood, Trim = ThemeData.At(2).RoadCream, Window = Palette.Shadow, Planks = true };
-                case 3: // Alacakaranlik: buz vagon, acik mavi govde, buz beyazi kusak
-                    return new Livery { Body = Palette.WagonIce, Trim = ThemeData.At(4).RoadCream, Window = Palette.Shadow };
-                default: // Gece: lacivert yildiz vagon, yanan pencereler
-                    return new Livery { Body = Palette.WagonNavy, Trim = ThemeData.At(4).RoadPink, Window = Palette.CoinLight };
+                case 0: // Sabah: seker vagon, ahududu govde
+                    return Make(Palette.WagonCandy, Palette.WagonRoofGrey, Palette.Shadow, false);
+                case 1: // Nane: koyu nane govde
+                    return Make(Palette.WagonMint, Palette.WagonRoofGrey, Palette.Shadow, false);
+                case 2: // Gun batimi: ahsap vagon, tahta derzi
+                    return Make(Palette.WagonWood, Palette.WagonRoofGrey, Palette.Shadow, true);
+                case 3: // Alacakaranlik: buz mavisi govde
+                    return Make(Palette.WagonIce, Palette.WagonRoofGrey, Palette.Shadow, false);
+                default: // Gece: lacivert yildiz vagon, yanan pencereler; cati grisi bir ton acik (gece yolundan ayrisma)
+                    return Make(Palette.WagonNavy, Palette.WagonRoofGreyNight, Palette.CoinLight, false);
             }
+        }
+
+        private static Livery Make(Color32 body, Color32 grey, Color32 window, bool planks)
+        {
+            Color32 roof = Color32.Lerp(body, grey, RoofGreyMix);
+            roof.a = 255;
+            return new Livery { Body = body, Roof = roof, Window = window, Planks = planks };
         }
 
         // ------------------------------------------------------------------ olculer (m; yerel, serit ortasi x = 0)
 
-        /// <summary>Govde yan panelinin alt kenari (altinda koyu esik bandi, onun altinda tekerlekler).</summary>
+        /// <summary>Govde yan panelinin alt kenari (altinda koyu esik bandi, altinda tekerlekler).</summary>
         public const float PanelBottom = 0.62f;
 
         /// <summary>Esik (sasi) bandinin alt kenari: govdenin dibi.</summary>
         public const float BodyBottom = 0.48f;
 
-        /// <summary>Kusak (yatay panel seridi).</summary>
-        public const float BeltBottom = 0.92f, BeltTop = 1.28f;
+        /// <summary>Yan pencere: 6 m'lik modulde her yanda bir genis pencere.</summary>
+        public const float WindowBottom = 1.30f, WindowTop = 2.10f, WindowLength = 2.6f;
 
-        /// <summary>Pencere yuvalari: 6 m'lik modulde her yanda iki pencere (telefonda yan bakista >= 5 px okunsun diye buyuk).</summary>
-        public const float WindowBottom = 1.40f, WindowTop = 2.36f, WindowLength = 2.0f;
+        /// <summary>Uc yuz pencereleri (on yuzde rampanin iki yaninda, arka uctaki tamponlarin ustunde): kucuk kare.</summary>
+        public const float EndWindowBottom = 1.55f, EndWindowTop = 2.05f, EndWindowHalf = 0.17f;
 
-        /// <summary>Tekerlek: yaricap, merkez yuksekligi ve govde yanindan iceri kayma (govdenin altinda durur).</summary>
-        public const float WheelRadius = 0.40f, WheelY = 0.41f, WheelInset = 0.04f;
+        /// <summary>Tekerlek: yaricap, merkez yuksekligi; govde yaninin hemen onunde, govdenin altindan yola tasar.</summary>
+        public const float WheelRadius = 0.50f, WheelY = 0.50f, HubHalf = 0.08f;
 
         /// <summary>Boji: govde ucundan boji merkezine uzaklik ve iki dingil arasi yari mesafe.</summary>
-        public const float BogieFromEnd = 2.3f, AxleHalf = 0.9f;
-
-        /// <summary>Alt sasi perdesi: govdenin altinda iceride kalan koyu yuz (yol gorunmez, kapali govde okunur).</summary>
-        public const float SkirtX = 1.6f, SkirtBottom = 0.10f;
+        public const float BogieFromEnd = 2.4f, AxleHalf = 0.9f;
 
         // ------------------------------------------------------------------ mesh
 
         private struct Parts
         {
             public Livery L;
-            public Color32 Top, Ramp, Seam, RampSeam;
+            public Color32 Top, Ramp, Spine, RampSeam, Step;
             public float FlatHalf;
         }
 
@@ -287,10 +266,11 @@ namespace Bendrunner.World
         {
             Parts p = new Parts();
             p.L = LiveryFor(biome);
-            p.Top = TopColorFor(biome);
+            p.Top = p.L.Roof;
             p.Ramp = RampColorFor(biome);
-            p.Seam = RoadPalette.Scale(p.Top, LineShade);
+            p.Spine = RoadPalette.Scale(p.Top, LineShade);
             p.RampSeam = RoadPalette.Scale(p.Ramp, LineShade);
+            p.Step = RoadPalette.Scale(p.Ramp, StepShade);
             p.FlatHalf = HalfWidth - EdgeStripWidth;
             return p;
         }
@@ -307,7 +287,7 @@ namespace Bendrunner.World
             if (front > 0f) AddRamp(kit, p, 0f, 0f, TopY, true);
             else AddEnd(kit, p, 0f, -1f);
 
-            // Guverte: 6 m'lik moduller + kalan kisa modul; derz her modul sinirinda (rampa-guverte sinirinda da).
+            // Guverte: 6 m'lik moduller (yan pencereler) + kalan kisa modul.
             int modules = Mathf.CeilToInt(deck / ModuleLength - 1e-4f);
             for (int k = 0; k < modules; k++)
             {
@@ -315,23 +295,12 @@ namespace Bendrunner.World
                 float zb = Mathf.Min(zb0 + (k + 1) * ModuleLength, zb1);
                 AddModule(kit, p, za, zb);
             }
-            // Cati kaburgalari: guverte basindan her 3 m'de enine ince koyu serit; rampasiz uc varsa son serit cati kapagi. Seritler
-            // vagon ucunu gecmez (mesh z araligi GroundField ile birebir).
             if (deck > 0f)
             {
-                float lo = zb0 + (front > 0f ? 0f : SeamHalf), hi = zb1 - SeamHalf;
-                for (float z = zb0; z < zb1 - 0.5f * RibSpacing; z += RibSpacing) AddSeam(kit, p, Mathf.Max(z, lo), TopY);
-                if (back <= 0f) AddSeam(kit, p, hi, TopY);
-                // Cati omurgasi: ortada uzunlamasina ince serit (duz, basilir; kaburgalarla ayni ton).
-                kit.FlatQuad(new Vector3(-SeamHalf, TopY + OnTop, lo), new Vector3(SeamHalf, TopY + OnTop, lo),
-                    new Vector3(SeamHalf, TopY + OnTop, zb1 - (back > 0f ? 0f : SeamHalf)), new Vector3(-SeamHalf, TopY + OnTop, zb1 - (back > 0f ? 0f : SeamHalf)),
-                    Vector3.up, p.Seam);
-            }
-            if (deck > 0f)
-            {
-                AddRoof(kit, p, zb0, zb1);
+                AddRoof(kit, p, zb0, zb1, front > 0f, back > 0f);
                 AddBodySides(kit, p, zb0, zb1);
                 AddBogies(kit, zb0, zb1);
+                if (front > 0f) AddRampSideFace(kit, p, zb0);
             }
 
             if (back > 0f) AddRamp(kit, p, zb1, TopY, 0f, false);
@@ -340,59 +309,47 @@ namespace Bendrunner.World
             return kit.ToMesh("Wagon_B" + biome + "_" + Mathf.RoundToInt(length * 100f) + "_f" + FlagBits(flags));
         }
 
-        // Cati (butun govde boyunca tek parca): duz ust yuz ve iki yanda govde boyasinda kenar seridi (korkuluk yok).
-        private static void AddRoof(MeshKit kit, Parts p, float za, float zb)
+        // Cati (butun govde boyunca): gri tonlu duz ust yuz, iki yanda govde boyasinda alcak omuz (disa dogru ShoulderDrop iner),
+        // ortada uzunlamasina ince omurga. Omurga vagon ucunu gecmez (mesh z araligi GroundField ile birebir).
+        private static void AddRoof(MeshKit kit, Parts p, float za, float zb, bool rampFront, bool rampBack)
         {
             kit.FlatQuad(new Vector3(-p.FlatHalf, TopY, za), new Vector3(p.FlatHalf, TopY, za), new Vector3(p.FlatHalf, TopY, zb),
                 new Vector3(-p.FlatHalf, TopY, zb), Vector3.up, p.Top);
             for (int side = -1; side <= 1; side += 2)
             {
-                float xi = side * p.FlatHalf, xo = side * HalfWidth;
-                kit.FlatQuad(new Vector3(xi, TopY, za), new Vector3(xo, TopY, za), new Vector3(xo, TopY, zb), new Vector3(xi, TopY, zb),
-                    Vector3.up, p.L.Body);
+                Vector3 a = new Vector3(side * p.FlatHalf, TopY, za), b = new Vector3(side * HalfWidth, PanelTop, za);
+                Vector3 c = new Vector3(side * HalfWidth, PanelTop, zb), d = new Vector3(side * p.FlatHalf, TopY, zb);
+                kit.FlatQuad(a, b, c, d, UpNormal(a, b, d), p.L.Body);
             }
+            float s0 = za + (rampFront ? 0f : SeamHalf), s1 = zb - (rampBack ? 0f : SeamHalf);
+            kit.FlatQuad(new Vector3(-SeamHalf, TopY + OnTop, s0), new Vector3(SeamHalf, TopY + OnTop, s0),
+                new Vector3(SeamHalf, TopY + OnTop, s1), new Vector3(-SeamHalf, TopY + OnTop, s1), Vector3.up, p.Spine);
         }
 
-        // Guverte modulu [za, zb]: yan yuzlerde pencere yuvalari (modulun ceyrek noktalarinda; kisa modulde ortada tek pencere ya da hic).
+        // Guverte modulu [za, zb]: her yanda bir genis pencere (modul ortasinda; kisa modulde daha kisa ya da hic).
         private static void AddModule(MeshKit kit, Parts p, float za, float zb)
         {
             float len = zb - za;
-            if (len >= 2f * WindowLength + 1.2f)
-            {
-                AddWindowPair(kit, p, za + len * 0.25f);
-                AddWindowPair(kit, p, za + len * 0.75f);
-            }
-            else if (len >= WindowLength + 0.6f)
-            {
-                AddWindowPair(kit, p, za + len * 0.5f);
-            }
-        }
-
-        private static void AddWindowPair(MeshKit kit, Parts p, float zc)
-        {
-            float h = WindowLength * 0.5f;
+            float w = len >= WindowLength + 0.8f ? WindowLength : len - 0.8f;
+            if (w < 1f) return;
+            float zc = 0.5f * (za + zb), h = 0.5f * w;
             for (int side = -1; side <= 1; side += 2)
                 SideRect(kit, side, HalfWidth + OnTop, WindowBottom, WindowTop, zc - h, zc + h, p.L.Window);
         }
 
-        // Govde yanlari (butun govde boyunca tek parca): boyali panel, kusak, (ahsapta) tahta derzleri, koyu esik ve iceride alt sasi perdesi.
+        // Govde yanlari (butun govde boyunca tek parca): boyali panel, (ahsapta) tek tahta derzi ve koyu esik.
         private static void AddBodySides(MeshKit kit, Parts p, float z0, float z1)
         {
             for (int side = -1; side <= 1; side += 2)
             {
-                SideRect(kit, side, HalfWidth, PanelBottom, TopY, z0, z1, p.L.Body);
+                SideRect(kit, side, HalfWidth, PanelBottom, PanelTop, z0, z1, p.L.Body);
                 SideRect(kit, side, HalfWidth, BodyBottom, PanelBottom, z0, z1, Palette.ObstacleDark);
-                SideRect(kit, side, HalfWidth + OnTop, BeltBottom, BeltTop, z0, z1, p.L.Trim);
                 if (p.L.Planks)
-                {
-                    Color32 seam = RoadPalette.Scale(p.L.Body, 0.82f);
-                    SideRect(kit, side, HalfWidth + OnTop, 0.72f, 0.78f, z0, z1, seam);
-                }
-                SideRect(kit, side, SkirtX, SkirtBottom, BodyBottom, z0, z1, Palette.Ink);
+                    SideRect(kit, side, HalfWidth + OnTop, 0.92f, 0.98f, z0, z1, RoadPalette.Scale(p.L.Body, LineShade));
             }
         }
 
-        // Iki boji (govde kisaysa tek): her yanda iki tekerlek (altigen). Tekerlekler statik.
+        // Iki boji (govde kisaysa tek): her yanda iki tekerlek. Tekerlekler statik.
         private static void AddBogies(MeshKit kit, float z0, float z1)
         {
             float body = z1 - z0;
@@ -411,15 +368,15 @@ namespace Bendrunner.World
         {
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * (HalfWidth - WheelInset);
-                AddWheel(kit, side, x, zc - AxleHalf);
-                AddWheel(kit, side, x, zc + AxleHalf);
+                AddWheel(kit, side, zc - AxleHalf);
+                AddWheel(kit, side, zc + AxleHalf);
             }
         }
 
-        // Altigen tekerlek (iki yamuk = 8 kose), yan duzleminde disa bakar; alt kose yola deger. Lavanta: koyu alt sasi perdesi onunde secilir.
-        private static void AddWheel(MeshKit kit, int side, float x, float z)
+        // Altigen koyu tekerlek (iki yamuk = 8 kose) govde yaninin hemen onunde; alt kosesi yola deger. Ortada acik gobek (4 kose).
+        private static void AddWheel(MeshKit kit, int side, float z)
         {
+            float x = side * (HalfWidth + OnTop);
             Vector3 normal = new Vector3(side, 0f, 0f);
             Vector3[] pts = new Vector3[6];
             for (int i = 0; i < 6; i++)
@@ -427,8 +384,9 @@ namespace Bendrunner.World
                 float a = Mathf.PI * 2f * i / 6f + Mathf.PI * 0.5f;
                 pts[i] = new Vector3(x, WheelY + Mathf.Sin(a) * WheelRadius, z + Mathf.Cos(a) * WheelRadius);
             }
-            kit.FlatQuad(pts[0], pts[1], pts[2], pts[3], normal, Palette.ObstacleLavender);
-            kit.FlatQuad(pts[3], pts[4], pts[5], pts[0], normal, Palette.ObstacleLavender);
+            kit.FlatQuad(pts[0], pts[1], pts[2], pts[3], normal, Palette.Ink);
+            kit.FlatQuad(pts[3], pts[4], pts[5], pts[0], normal, Palette.Ink);
+            SideRect(kit, side, HalfWidth + 2f * OnTop, WheelY - HubHalf, WheelY + HubHalf, z - HubHalf, z + HubHalf, Palette.CloudMid);
         }
 
         // x = side * x duzleminde, disa (side) bakan dikdortgen.
@@ -446,59 +404,69 @@ namespace Bendrunner.World
                 new Vector3(0f, 0f, dir), color);
         }
 
-        // Ust yuzde enine ince serit (cati kaburgasi; ust yuz x LineShade; hiz okumasi).
-        private static void AddSeam(MeshKit kit, Parts p, float z, float y)
+        // Rampali onde govdenin on yuzu (z = zb0, kameraya bakar): rampanin iki yaninda boyali parca (ust kenari cati omzunu izler),
+        // koyu esik, kucuk pencere ve tampon.
+        private static void AddRampSideFace(MeshKit kit, Parts p, float z)
         {
-            kit.FlatQuad(new Vector3(-p.FlatHalf, y + OnTop, z - SeamHalf), new Vector3(p.FlatHalf, y + OnTop, z - SeamHalf),
-                new Vector3(p.FlatHalf, y + OnTop, z + SeamHalf), new Vector3(-p.FlatHalf, y + OnTop, z + SeamHalf), Vector3.up, p.Seam);
+            const float dir = -1f;
+            float zd = z + dir * OnTop;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float xi = side * RampHalf, xo = side * HalfWidth;
+                kit.FlatQuad(new Vector3(xi, PanelBottom, z), new Vector3(xo, PanelBottom, z), new Vector3(xo, PanelTop, z),
+                    new Vector3(xi, TopY, z), new Vector3(0f, 0f, dir), p.L.Body);
+                EndRect(kit, z, dir, Mathf.Min(xi, xo), Mathf.Max(xi, xo), BodyBottom, PanelBottom, Palette.ObstacleDark);
+                float xc = side * 0.5f * (RampHalf + HalfWidth);
+                EndRect(kit, zd, dir, xc - EndWindowHalf, xc + EndWindowHalf, EndWindowBottom, EndWindowTop, p.L.Window);
+                EndRect(kit, zd, dir, xc - 0.18f, xc + 0.18f, 0.64f, 1.00f, Palette.Shadow);
+            }
         }
 
-        // Rampasiz uc (dir +1: arka, -1: on): boyali uc panel, koyu esik, iki tampon ve ortada kavrama.
-        // Mesh vagon ucunu (z) gecmez (GroundField ile birebir): panel EndInset iceride, tampon ve kavrama en distaki z'de.
+        // Rampasiz uc (dir +1: arka, -1: on): boyali uc panel (ust kenari cati omzunu izler), koyu esik, iki kucuk pencere, iki tampon
+        // ve ortada kavrama. Mesh vagon ucunu (z) gecmez (GroundField ile birebir): panel EndInset iceride, ayrintilar en distaki z'de.
         private static void AddEnd(MeshKit kit, Parts p, float z, float dir)
         {
             float zp = z - dir * EndInset;
-            EndRect(kit, zp, dir, -HalfWidth, HalfWidth, PanelBottom, TopY, p.L.Body);
-            EndRect(kit, zp, dir, -HalfWidth, HalfWidth, SkirtBottom, PanelBottom, Palette.ObstacleDark);
+            EndRect(kit, zp, dir, -HalfWidth, HalfWidth, PanelBottom, PanelTop, p.L.Body);
+            kit.FlatQuad(new Vector3(-HalfWidth, PanelTop, zp), new Vector3(HalfWidth, PanelTop, zp), new Vector3(HalfWidth - EdgeStripWidth, TopY, zp),
+                new Vector3(-HalfWidth + EdgeStripWidth, TopY, zp), new Vector3(0f, 0f, dir), p.L.Body);
+            EndRect(kit, zp, dir, -HalfWidth, HalfWidth, BodyBottom, PanelBottom, Palette.ObstacleDark);
             const float bx = 1.15f, bw = 0.22f;
             for (int side = -1; side <= 1; side += 2)
+            {
                 EndRect(kit, z, dir, side * bx - bw, side * bx + bw, 0.62f, 1.02f, Palette.Shadow);
+                EndRect(kit, z, dir, side * 0.8f - EndWindowHalf, side * 0.8f + EndWindowHalf, EndWindowBottom, EndWindowTop, p.L.Window);
+            }
             EndRect(kit, z, dir, -0.18f, 0.18f, 0.56f, 0.86f, Palette.Ink);
         }
 
         private const float EndInset = 0.024f;
 
-        // Rampa: z0'dan z0 + 6'ya; yukseklik hA -> hB (on: 0 -> TopY, arka: TopY -> 0). Tahta yukleme rampasi: yuzey ust yuz ailesi
-        // %86 (RampColor), iki yanda koyu kenar seridi; yer ucunda 0,3 m ObstacleLavender basamak bandi (tum genislik); yanlarda koyu
-        // tahta kiris (ucgen); uzerinde tahta derzleri; on rampada yolda 2 nokta (ust yuz renginde).
+        // Rampa: z0'dan z0 + 6'ya; yukseklik hA -> hB (on: 0 -> TopY, arka: TopY -> 0). Tahta yukleme rampasi, govdeden dar
+        // (x +-RampHalf): ahsap yuzey, yer ucunda 0,3 m koyu ahsap basamak bandi, tahta derzleri, yanlarda govde boyasinda kama;
+        // on rampada yolda 2 nokta (cati renginde).
         private static void AddRamp(MeshKit kit, Parts p, float z0, float hA, float hB, bool front)
         {
             float z1 = z0 + RampLength;
             float band = RampBandLength;
             if (front)
             {
-                SweepTop(kit, p, z0, hA, hB, z0, z0 + band, true);
-                SweepTop(kit, p, z0, hA, hB, z0 + band, z1, false);
+                Sweep(kit, z0, hA, hB, z0, z0 + band, p.Step);
+                Sweep(kit, z0, hA, hB, z0 + band, z1, p.Ramp);
             }
             else
             {
-                SweepTop(kit, p, z0, hA, hB, z0, z1 - band, false);
-                SweepTop(kit, p, z0, hA, hB, z1 - band, z1, true);
+                Sweep(kit, z0, hA, hB, z0, z1 - band, p.Ramp);
+                Sweep(kit, z0, hA, hB, z1 - band, z1, p.Step);
             }
 
-            // Yanlar: egim boyunca koyu kenar kirisi (0,22 m), altinda govde boyasinda kama (gorunen en buyuk yan alan vagonun boyasi).
-            const float beam = 0.22f;
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * HalfWidth;
-                Vector3 n = new Vector3(side, 0f, 0f);
+                float x = side * RampHalf;
                 Vector3 foot = new Vector3(x, 0f, RampZ(z0, front, 0f));
-                Vector3 footIn = new Vector3(x, 0f, RampZ(z0, front, beam / TopY));
                 Vector3 top = new Vector3(x, TopY, RampZ(z0, front, 1f));
-                Vector3 topIn = new Vector3(x, TopY - beam, RampZ(z0, front, 1f));
                 Vector3 bottom = new Vector3(x, 0f, RampZ(z0, front, 1f));
-                kit.FlatQuad(foot, top, topIn, footIn, n, Palette.ObstacleDark);
-                kit.FlatQuad(footIn, topIn, bottom, bottom, n, p.L.Body);
+                kit.FlatQuad(foot, top, bottom, bottom, new Vector3(side, 0f, 0f), p.L.Body);
             }
 
             // Tahta derzleri (rampa boyunca 3 serit; egik yuzeye yatik; rampa rengi x LineShade).
@@ -509,12 +477,11 @@ namespace Bendrunner.World
                 float za = zc - SeamHalf, zb = zc + SeamHalf;
                 float ha = Mathf.Lerp(hA, hB, (za - z0) / RampLength) + OnTop;
                 float hb = Mathf.Lerp(hA, hB, (zb - z0) / RampLength) + OnTop;
-                Vector3 a = new Vector3(-p.FlatHalf, ha, za), b = new Vector3(p.FlatHalf, ha, za);
-                Vector3 c = new Vector3(p.FlatHalf, hb, zb), d = new Vector3(-p.FlatHalf, hb, zb);
+                Vector3 a = new Vector3(-RampHalf, ha, za), b = new Vector3(RampHalf, ha, za);
+                Vector3 c = new Vector3(RampHalf, hb, zb), d = new Vector3(-RampHalf, hb, zb);
                 kit.FlatQuad(a, b, c, d, UpNormal(a, b, d), p.RampSeam);
             }
 
-            // Rampa ucu: yolda 2 nokta, ust yuz renginde (cap 1,2 m).
             if (front)
             {
                 AddDot(kit, p.Top, z0 - 1.6f);
@@ -522,25 +489,13 @@ namespace Bendrunner.World
             }
         }
 
-        // Rampa yuzeyi [za, zb] araligi: orta duz yuz + iki yanda koyu kenar seridi egik taranir. band: tek parca ObstacleLavender.
-        private static void SweepTop(MeshKit kit, Parts p, float z0, float hA, float hB, float za, float zb, bool band)
+        // Rampa yuzeyinin [za, zb] araligi (rampa genisligi boyunca tek egik dortgen).
+        private static void Sweep(MeshKit kit, float z0, float hA, float hB, float za, float zb, Color32 color)
         {
             float ha = Mathf.Lerp(hA, hB, (za - z0) / RampLength);
             float hb = Mathf.Lerp(hA, hB, (zb - z0) / RampLength);
-            if (band)
-            {
-                SlopedStrip(kit, -HalfWidth, HalfWidth, za, zb, ha, hb, Palette.ObstacleLavender);
-                return;
-            }
-            SlopedStrip(kit, -p.FlatHalf, p.FlatHalf, za, zb, ha, hb, p.Ramp);
-            for (int side = -1; side <= 1; side += 2)
-                SlopedStrip(kit, side * p.FlatHalf, side * HalfWidth, za, zb, ha, hb, Palette.ObstacleDark);
-        }
-
-        private static void SlopedStrip(MeshKit kit, float xa, float xb, float za, float zb, float ha, float hb, Color32 color)
-        {
-            Vector3 a = new Vector3(xa, ha, za), b = new Vector3(xb, ha, za);
-            Vector3 c = new Vector3(xb, hb, zb), d = new Vector3(xa, hb, zb);
+            Vector3 a = new Vector3(-RampHalf, ha, za), b = new Vector3(RampHalf, ha, za);
+            Vector3 c = new Vector3(RampHalf, hb, zb), d = new Vector3(-RampHalf, hb, zb);
             kit.FlatQuad(a, b, c, d, UpNormal(a, b, d), color);
         }
 

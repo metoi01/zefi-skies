@@ -48,7 +48,9 @@ namespace Bendrunner.Core.Visual
         public static readonly Color32 WagonWood = FromHex("#B97A4E");
         public static readonly Color32 WagonIce = FromHex("#3F82C4");
         public static readonly Color32 WagonNavy = FromHex("#2B2F72");
-        public static readonly Color32 WagonRampWood = FromHex("#D9A066");
+        public static readonly Color32 WagonRampWood = FromHex("#B08B66");
+        public static readonly Color32 WagonRoofGrey = FromHex("#7A7686");
+        public static readonly Color32 WagonRoofGreyNight = FromHex("#8C8898");
         public static readonly Color32 HudText = FromHex("#FFFBF5");
 
         public static readonly Color32 FeverSkyTop = FromHex("#FFC7A8");
