@@ -12,6 +12,15 @@ namespace Bendrunner.Tests.UI
     /// </summary>
     public class MenuTitleFitTests
     {
+        // UiRoot.Build reads the real saved game data; isolate it from the machine running the tests.
+        private readonly PrefsIsolation _prefs = new PrefsIsolation();
+
+        [SetUp]
+        public void SetUp() { _prefs.Begin(); }
+
+        [TearDown]
+        public void TearDown() { _prefs.End(); }
+
         private static float RequiredWidth(CurvedText title)
         {
             float min = float.MaxValue, max = float.MinValue;

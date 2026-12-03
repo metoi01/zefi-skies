@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "Bendrunner.Runtime",
+        "Bendrunner.Tests.Common",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

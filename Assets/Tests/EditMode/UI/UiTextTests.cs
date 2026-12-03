@@ -14,6 +14,15 @@ namespace Bendrunner.Tests.UI
     {
         private const string TurkishChars = "çğıİöşüÇĞÖŞÜ";
 
+        // UiRoot.Build reads the real saved scores; isolate so the menu text does not depend on who ran the tests.
+        private readonly PrefsIsolation _prefs = new PrefsIsolation();
+
+        [SetUp]
+        public void SetUp() { _prefs.Begin(); }
+
+        [TearDown]
+        public void TearDown() { _prefs.End(); }
+
         private static string[] AllStrings()
         {
             var list = new System.Collections.Generic.List<string>();
