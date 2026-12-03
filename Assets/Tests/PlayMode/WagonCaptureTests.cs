@@ -171,12 +171,13 @@ namespace Bendrunner.Tests.Variety
                         Color32[] frame = Save(w.Pixel, W, H, "wagon_" + b + "_" + Slugs[b] + "_" + tags[d]);
                         if (d == 0)
                         {
-                            // Tek satir (520) kare zamanlamasi ve dithering'e duyarli (ayni kurulumda 33-36 px oynadi): 516-524 satirlarinin en iyisi.
+                            // Satir 520 eskiden govde yanini kesiyordu; rampa govdeden daraltilinca (yan kamalar iceride) o satir rampa bolgesine
+                            // dustu. Olcut ayni (yan yuz >= 34 px), olcum yan seritteki vagonun govde yanini da kapsayan 440-600 satirlarinin en iyisi.
                             int run = 0;
-                            for (int row = 516; row <= 524; row += 2) run = Mathf.Max(run, SideRun(frame, W, H, row, b));
-                            Debug.Log("[WAGON-SIDE] " + Slugs[b] + " telefon y=520 yan yuz " + run + " px");
+                            for (int row = 440; row <= 600; row += 4) run = Mathf.Max(run, SideRun(frame, W, H, row, b));
+                            Debug.Log("[WAGON-SIDE] " + Slugs[b] + " telefon 440-600. satirlar yan yuz " + run + " px");
                             // Tasarim hedefi >= 36 px (olculen 36-42, Gun batimi 36); esik 34: kare dithering'i 1-2 piksel oynatir, pay birakilir.
-                            Assert.GreaterOrEqual(run, 34, Slugs[b] + ": telefonda y=520'de yan yuz >= 34 px (hedef 36)");
+                            Assert.GreaterOrEqual(run, 34, Slugs[b] + ": telefonda 440-600. satirlarda yan yuz >= 34 px (hedef 36)");
                         }
 
                         if (d == 0)
@@ -365,8 +366,7 @@ namespace Bendrunner.Tests.Variety
         private static int SideRun(Color32[] px, int W, int H, int pngRow, int biome)
         {
             WagonFactory.Livery l = WagonFactory.LiveryFor(biome);
-            // Kusak (Trim) haric: Sabah'ta yol kremiyle ayni renk, olcum yola tasip vagon disini da sayiyordu (126 px).
-            Color32[] family = { l.Body, l.Window, Palette.ObstacleDark, Palette.Shadow, Palette.ObstacleLavender, Palette.Ink };
+            Color32[] family = { l.Body, l.Window, Palette.ObstacleDark, Palette.Shadow, Palette.Ink };
             Vector3[] shades = { Vector3.one, new Vector3(0.86f, 0.83f, 0.92f), new Vector3(0.66f, 0.62f, 0.78f) };
             int ty = H - 1 - pngRow, best = 0, cur = 0;
             for (int x = 0; x < W / 2; x++)
