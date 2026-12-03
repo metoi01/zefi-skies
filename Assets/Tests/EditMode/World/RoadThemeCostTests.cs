@@ -17,13 +17,14 @@ namespace Bendrunner.Tests.World
     {
         private const int Calls = 2500;
 
-        // Time budget per SetThemeAll call (ms). Measured on the Mono editor (84 meshes): median 0.63-0.65 ms on an idle
-        // machine, 1.23-1.33 ms on a machine that was busy the whole time (every repetition ~2x slower, so a median alone
-        // cannot hide it). The bound is 3x the idle baseline, 12% of a 16.6 ms frame: it leaves ~1.5x headroom over a
-        // sustained 2x load and still fails on a real 3x slowdown. The reading is the median of 41 short repetitions (3 calls,
+        // Time budget per SetThemeAll call (ms). Measured on the Mono editor (84 meshes): median 0.63-0.65 ms when the test
+        // runs alone on an idle machine, 1.23-1.33 ms on a machine that was busy the whole time, 1.4 ms inside the full
+        // EditMode run and 1.6 ms inside it with every core busy (the full run is slower: larger heap, other tests' leftovers).
+        // The bound is 2.5 ms, 15% of a 16.6 ms frame and ~4x the solo baseline: it leaves ~1.5x headroom over the worst
+        // reading seen and still fails on a real 2x slowdown of the full-run cost. The reading is the median of 41 short repetitions (3 calls,
         // ~2 ms each) after a warm-up: a descheduled thread loses a whole scheduler slice, which spoils only the few
         // repetitions it lands in, while long repetitions would nearly all be hit.
-        private const double BudgetMs = 2.0;
+        private const double BudgetMs = 2.5;
         private static byte[] _sink;
 
         [TearDown]
