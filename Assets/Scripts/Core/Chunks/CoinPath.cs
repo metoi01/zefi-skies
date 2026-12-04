@@ -62,6 +62,12 @@ namespace Bendrunner.Core.Chunks
         /// sutun gibi okunuyordu.</summary>
         public const float SwingCoinClearMeters = 1.2f;
 
+        /// <summary>Ip hattindaki bos bolgenin kenarindan ek coin'e pay (m): coin bos bolgenin hemen disinda durur.</summary>
+        public const float SwingEdgeMarginMeters = 0.05f;
+
+        /// <summary>Ip kenarindaki ek coin, kendisinden onceki coin'den en az bu kadar (m) uzakta olmalidir.</summary>
+        public const float SwingEdgeMinGapMeters = 1.5f;
+
         // ---- Koreografi ayarlari ----
 
         /// <summary>Risk bandi (m): her engel satirinin [ZStart - Band, ZEnd + Band] araliginda ritim coin'i yok; orada
@@ -1145,7 +1151,21 @@ namespace Bendrunner.Core.Chunks
                 float y = Math.Max(ChunkDecor.CoinY, JumpArcY(z, c, _v));
                 if (Put(k, o.Lane, y, dz) && k > last) last = k;
             }
+            if (swing) PlaceSwingEdge(o, c, dz);
             return last;
+        }
+
+        // SwingBar yayi: ip hattindaki hucre bos kalir. Ondan onceki coin uzaktaysa (serit degisimi havada, yay seridine
+        // ancak ip hattinin yakininda yerlesir) hucrenin coin'i bos bolgenin hemen onune kayar: yay seridindeki iz ipten
+        // once de baslar. Onceki coin yakinsa (yay izgarasi ip hattina kadar surer) ek coin konmaz.
+        private static void PlaceSwingEdge(ChunkObstacle o, float c, float dz)
+        {
+            int k = Math.Max(0, CellAtOrBefore(c + 0.5f * SpacingMeters));
+            float z = c - SwingCoinClearMeters - SwingEdgeMarginMeters;
+            float edgeDz = z - CellZ(k);
+            if (edgeDz < -1f) return;
+            if (k > 0 && CellLane[k - 1] >= 0 && z - (CellZ(k - 1) + CellDz[k - 1]) < SwingEdgeMinGapMeters) return;
+            Put(k, o.Lane, Math.Max(ChunkDecor.CoinY, JumpArcY(z, c, _v)), edgeDz);
         }
 
         private static int PlaceDuck(ChunkObstacle o, float start)
