@@ -232,10 +232,10 @@ public class InputPlayerTests
         Assert.AreEqual(12f, PlayerTuning.MinSpeed, 1e-6f);
         Assert.AreEqual(0f, _player.Speed01, 1e-4f);
 
-        // Rampa PlayerTuning.RampSeconds'tan (180 -> 210 sn); sabit 180 yazmak yerine tek kaynaga bagli.
+        // Rampa PlayerTuning.RampSeconds'tan (180 sn); ara noktalar rampanin kesirleri (sabit 179 rampa 180'de ramp - 1 ile cakisirdi).
         float ramp = PlayerTuning.RampSeconds;
         float previous = _player.forwardSpeed;
-        foreach (float t in new[] { 10f, 30f, 60f, 90f, 120f, 179f, ramp - 1f })
+        foreach (float t in new[] { 10f, 30f, 60f, 90f, 120f, 0.95f * ramp, ramp - 1f })
         {
             _player.DebugSetRunSeconds(t);
             Assert.Greater(_player.forwardSpeed, previous, "t=" + t + ": hiz artmali");
@@ -249,7 +249,7 @@ public class InputPlayerTests
         foreach (float t in new[] { ramp, 600f, 100000f })
         {
             _player.DebugSetRunSeconds(t);
-            Assert.LessOrEqual(_player.forwardSpeed, 24f, "t=" + t + ": hiz tavani asmamali");
+            Assert.LessOrEqual(_player.forwardSpeed, PlayerTuning.MaxSpeedCap, "t=" + t + ": hiz tavani asmamali");
             Assert.AreEqual(1f, _player.Speed01, 1e-4f);
         }
         yield return null;

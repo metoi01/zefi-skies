@@ -129,7 +129,7 @@ namespace Bendrunner.Tests.Fever
 
         private float DesignSpeed()
         {
-            return new DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds).Speed(_player.RunSeconds);
+            return PlayerTuning.NewSpeedCurve().Speed(_player.RunSeconds);
         }
 
         // ---------------------------------------------------------------- dokunulmazlik

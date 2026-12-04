@@ -22,8 +22,7 @@ namespace Bendrunner.Tests.Variety
     {
         private readonly WorldStreamer _w;
         private readonly PlayerController _p;
-        private readonly DifficultyCurve _curve =
-            new DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds);
+        private readonly DifficultyCurve _curve = PlayerTuning.NewSpeedCurve();
         private readonly List<CoinReachability.Move> _moves = new List<CoinReachability.Move>();
         private readonly List<CoinReachability.Move> _buf = new List<CoinReachability.Move>();
         private int _next;

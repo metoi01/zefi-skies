@@ -323,7 +323,7 @@ namespace Bendrunner.World
             Ground.Clear();
 
             Seed = seed;
-            _curve = new DifficultyCurve(MinSpeed, MaxSpeed, RampSeconds);
+            _curve = new DifficultyCurve(MinSpeed, MaxSpeed, RampSeconds, PlayerTuning.SpeedEaseOutPower); // oyuncuyla ayni hiz sekli
             RunSeconds = Mathf.Max(0f, StartRunSeconds);
             _prev = null;
             _chunkIndex = 0;

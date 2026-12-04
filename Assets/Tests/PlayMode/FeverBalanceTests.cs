@@ -236,7 +236,7 @@ namespace Bendrunner.Tests.Fever
                 var deathLog = new List<string>();
                 int feverFrames = 0, coins = 0, lastCoins = 0, curMax = 0, startFrame = -1, endFrame = -1;
                 float lastFeverEnd = -1f;
-                var curve = new Bendrunner.Core.Chunks.DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds);
+                var curve = PlayerTuning.NewSpeedCurve();
                 bool was = false;
                 for (int f = 0; f < total; f++)
                 {

@@ -22,8 +22,10 @@ namespace Bendrunner.Tests.Chunks
         [Test]
         public void ProofSpeeds_UpperSpeedExistsInGame()
         {
-            AssertSpeeds(new[] { 7.8f, 24f }, PatternComposer.ProofSpeeds(24f));
-            AssertSpeeds(new[] { 7.8f, 21f, 24f }, PatternComposer.ProofSpeeds(21f));
+            // v > BoostMaxSpeed: ust kanit hizi kosu tavani MaxRunSpeed (24 -> 27; oyunun tavani 26 ustunde).
+            AssertSpeeds(new[] { 7.8f, 24f, PassabilityTuning.MaxRunSpeed }, PatternComposer.ProofSpeeds(24f));
+            AssertSpeeds(new[] { 7.8f, 21f, PassabilityTuning.MaxRunSpeed }, PatternComposer.ProofSpeeds(21f));
+            AssertSpeeds(new[] { 7.8f, PassabilityTuning.MaxRunSpeed }, PatternComposer.ProofSpeeds(PassabilityTuning.MaxRunSpeed));
             AssertSpeeds(new[] { 7.8f, 20f, 26f }, PatternComposer.ProofSpeeds(20f));
             AssertSpeeds(new[] { 7.8f, 12f, 15.6f }, PatternComposer.ProofSpeeds(12f));
             AssertSpeeds(new[] { 7.8f, 10.14f }, PatternComposer.ProofSpeeds(7.8f));
@@ -421,7 +423,7 @@ namespace Bendrunner.Tests.Chunks
                 new ChunkObstacle(2, 9f, 10.6f, ObstacleKind.Block)
             }, 0);
             List<CoinSpot> coins = CoinPath.Build(hop, 1, v, 1);
-            float center = 9.35f, g = 9.81f, v0 = 6f;
+            float center = 9.35f, g = PassabilityTuning.Gravity, v0 = PassabilityTuning.JumpV0; // kural sabitleri (v0 6 -> 5,4)
             int arc = 0;
             foreach (CoinSpot s in coins)
             {

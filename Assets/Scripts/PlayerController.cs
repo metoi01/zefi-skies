@@ -77,8 +77,7 @@ public class PlayerController : MonoBehaviour
     private float _jumpForceMultiplier = 1f;
     private bool _boostedJump;   // bu ziplama yuksek ziplama guclendiricisiyle basladi (tepe sinirli, hafif yercekimi)
 
-    private readonly DifficultyCurve _speedCurve =
-        new DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds);
+    private readonly DifficultyCurve _speedCurve = PlayerTuning.NewSpeedCurve();
 
     // Egilme
     private bool _isSliding;

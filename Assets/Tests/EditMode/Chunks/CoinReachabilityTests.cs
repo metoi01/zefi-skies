@@ -12,19 +12,25 @@ namespace Bendrunner.Tests.Chunks
     ///  (b) grup (ardisik coin arasi &lt;= 4 m) tek surekli yolla alinir, grup &gt;= 3 coin (tek/cift coin yok);
     ///  (c) coin engel hacminde, vagon govdesinde ya da Gap ustunde yerde durmaz;
     ///  (d) dizide gruplar parca sinirindan gecer; pencere sonraki parcanin sonuna uzar.
-    /// Hizlar oyunun hiz egrisinden (DifficultyCurve(PlayerTuning.MinSpeed, MaxSpeedCap, RampSeconds)): t = 0, RampSeconds/2,
-    /// RampSeconds (12, 18, 24 m/sn). Basarisizlikta kotu coin'ler (parca, tarif, serit, z, hiz, giris seridi) listelenir.
+    /// Hizlar oyunun hiz egrisinden (PlayerTuning.NewSpeedCurve): t = 0, RampSeconds/2, RampSeconds (12, 20,7, 26 m/sn)
+    /// ve parcalarin dogrulandigi tavan PassabilityTuning.MaxRunSpeed (27). Basarisizlikta kotu coin'ler (parca, tarif, serit, z, hiz, giris seridi) listelenir.
     /// Dizi modeli WorldStreamer gibi: ChunkSequencer(PatternComposer) (bonus olaylari ve vagonlar acik), coin tohumu
     /// seed x 486187739 + parca sirasi, giris seridi onceki parcanin son coin seridi, bolge kosu mesafesinden.
     /// </summary>
     public class CoinReachabilityTests
     {
-        private static readonly DifficultyCurve Curve =
-            new DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds);
+        private static readonly DifficultyCurve Curve = PlayerTuning.NewSpeedCurve();
 
         private static float[] Speeds
         {
-            get { return new[] { Curve.Speed(0f), Curve.Speed(0.5f * PlayerTuning.RampSeconds), Curve.Speed(PlayerTuning.RampSeconds) }; }
+            get
+            {
+                return new[]
+                {
+                    Curve.Speed(0f), Curve.Speed(0.5f * PlayerTuning.RampSeconds), Curve.Speed(PlayerTuning.RampSeconds),
+                    PassabilityTuning.MaxRunSpeed
+                };
+            }
         }
 
         // ---------------------------------------------------------------- denetim
@@ -250,7 +256,7 @@ namespace Bendrunner.Tests.Chunks
             for (int s = 0; s < speeds.Length; s++)
             {
                 float v = speeds[s];
-                float d = s / (float)(speeds.Length - 1);
+                float d = Math.Min(1f, s / 2f); // t = 0, Ramp/2, Ramp zorlugu 0 / 0,5 / 1; tavan hiz 1
                 for (int zone = 1; zone <= ZoneRules.LoopStartZone; zone++)
                 {
                     PatternComposer c = new PatternComposer(1000 + zone * 7 + s, true, (zone - 1) * ZoneRules.ZoneMeters);

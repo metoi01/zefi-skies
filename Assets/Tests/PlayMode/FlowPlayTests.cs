@@ -84,12 +84,14 @@ public class FlowPlayTests
         Assert.Fail("Beklenen durum olusmadi: " + what);
     }
 
-    // RunSeconds ile hiz: 0 -> 12, RampSeconds/2 -> 18 (smoothstep orta), RampSeconds -> 24.
+    // Hiza karsilik RunSeconds: ease-out egrinin tersi t = Ramp (1 - (1 - kesir)^(1 / us)); kesir = (v - Min) / (Max - Min).
+    // (Eski smoothstep'te 18 m/sn = Ramp/2 idi; sekil degisince sabit varsayim yanlis hiz verir.)
     private static float RunSecondsFor(float speed)
     {
         if (speed <= PlayerTuning.MinSpeed) return 0f;
         if (speed >= PlayerTuning.MaxSpeedCap) return PlayerTuning.RampSeconds + 1f;
-        return PlayerTuning.RampSeconds * 0.5f;
+        double frac = (speed - PlayerTuning.MinSpeed) / (double)(PlayerTuning.MaxSpeedCap - PlayerTuning.MinSpeed);
+        return (float)(PlayerTuning.RampSeconds * (1.0 - System.Math.Pow(1.0 - frac, 1.0 / PlayerTuning.SpeedEaseOutPower)));
     }
 
     // ---- Serit yaniti uc hizda ----
