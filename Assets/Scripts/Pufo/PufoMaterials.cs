@@ -38,11 +38,29 @@ namespace Bendrunner.Pufo
             return mat;
         }
 
+        private static readonly int UseVertexColorId = Shader.PropertyToID("_UseVertexColor");
+        private Material _vertexTinted;
+
+        /// <summary>
+        /// Kose rengiyle carpilan malzeme (kuyruk: tek mesh, tek cizim; tup govde tonunda, uc tutam acik). Taban rengi
+        /// color (en acik ton); kose rengi (0..1) her uc toon bandini kanal kanal carpar, Warm da kanal carpimi oldugu icin
+        /// kose rengi govde/gobek orani olan koseler tam olarak govde malzemesinin bantlarini verir.
+        /// </summary>
+        public Material GetVertexTinted(Color32 color)
+        {
+            if (_vertexTinted != null) return _vertexTinted;
+            Material src = Get(color, true);
+            _vertexTinted = new Material(src) { name = src.name + "_VertexTint" };
+            if (_vertexTinted.HasProperty(UseVertexColorId)) _vertexTinted.SetFloat(UseVertexColorId, 1f);
+            return _vertexTinted;
+        }
+
         /// <summary>Kontur rengi (dokunulmazlik dalgasi): bu ornegin tum malzemelerine; ayirmasiz.</summary>
         public void SetOutlineColor(Color color)
         {
             foreach (var m in _cache.Values)
                 if (m != null && m.HasProperty(OutlineColorId)) m.SetColor(OutlineColorId, color);
+            if (_vertexTinted != null && _vertexTinted.HasProperty(OutlineColorId)) _vertexTinted.SetColor(OutlineColorId, color);
         }
 
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
@@ -106,6 +124,11 @@ namespace Bendrunner.Pufo
                 if (Application.isPlaying) Object.Destroy(m); else Object.DestroyImmediate(m);
             }
             _cache.Clear();
+            if (_vertexTinted != null)
+            {
+                if (Application.isPlaying) Object.Destroy(_vertexTinted); else Object.DestroyImmediate(_vertexTinted);
+                _vertexTinted = null;
+            }
             if (_shadowMat != null)
             {
                 if (Application.isPlaying) Object.Destroy(_shadowMat); else Object.DestroyImmediate(_shadowMat);

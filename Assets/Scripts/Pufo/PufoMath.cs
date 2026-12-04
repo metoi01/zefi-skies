@@ -420,5 +420,43 @@ namespace Bendrunner.Pufo
         {
             return Extreme(spring.Mass, spring.Stiffness, spring.Damping, spring.Value, spring.Velocity + dv, false);
         }
+
+        // ------------------------------------------------------------------ Kuyruk geometrisi
+
+        /// <summary>i. kuyruk parcasinin boyu (m, yerel): kokten uca TailSegTaper katiyla kisalir.</summary>
+        public static float TailSegmentLength(int i)
+        {
+            return PufoTuning.TailSegRootLength * Mathf.Pow(PufoTuning.TailSegTaper, Mathf.Max(0, i));
+        }
+
+        /// <summary>Kuyrugun toplam yay boyu (tutam haric).</summary>
+        public static float TailArcLength()
+        {
+            float sum = 0f;
+            for (int i = 0; i < PufoTuning.TailSegments; i++) sum += TailSegmentLength(i);
+            return sum;
+        }
+
+        /// <summary>Kokten en uzak kuyruk noktasinin ust siniri (kuyruk dumduz uzansa): yay boyu + tutam ofseti + tutam ucu.</summary>
+        public static float TailReachBound()
+        {
+            return TailArcLength() + PufoTuning.TailTuftRadius * (PufoTuning.TailTuftInset + PufoTuning.TailTuftStretch);
+        }
+
+        /// <summary>j. halkanin (0 kok, TailSegments uc) yaricapi: dogrusal incelme.</summary>
+        public static float TailRadius(int j)
+        {
+            return Mathf.Lerp(PufoTuning.TailRadiusRoot, PufoTuning.TailRadiusTip, Mathf.Clamp01(j / (float)PufoTuning.TailSegments));
+        }
+
+        /// <summary>
+        /// Govde ekseninde kuyruk yonu: yaw 0 / pitch 0 dumduz geri (-z); yaw + saga (+x), pitch + yukari (+y).
+        /// </summary>
+        public static Vector3 TailDirection(float yawDeg, float pitchDeg)
+        {
+            float a = yawDeg * Mathf.Deg2Rad, b = pitchDeg * Mathf.Deg2Rad;
+            float cb = Mathf.Cos(b);
+            return new Vector3(Mathf.Sin(a) * cb, Mathf.Sin(b), -Mathf.Cos(a) * cb);
+        }
     }
 }
