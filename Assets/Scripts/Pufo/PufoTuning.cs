@@ -16,7 +16,7 @@ namespace Bendrunner.Pufo
         public const SpringPreset BankPreset = SpringPreset.AiryLoose;  // tepe ~0,1 sn, geri toplanirken hafif asma; serit hareketi boyunca egik kalir
         public const SpringPreset YawPreset = SpringPreset.SnappyBouncy;
         public const float LaneGlance = 0.8f;          // goz ofseti darbesi (0..1 birimi)
-        public const float LaneTailKick = 0.9f;        // kuyruk x darbesi (yerel birim/sn)
+        public const float LaneTailKick = 140f;        // serit olayi: kuyruk kok yaw yayina ters yone durtu (derece/sn)
 
         // --- Takla (ziplama) ---
         public const int FlipTurns = 1;
@@ -70,7 +70,7 @@ namespace Bendrunner.Pufo
         public const float PuffCheekOut = 0.03f;
         public const float PuffEyeRound = 0.2f;
         public const float PuffTuftGrow = 0.25f;
-        public const float PuffTailTremble = 0.015f;
+        public const float PuffTailTremble = 5f;       // puf: kuyruk kok yaw titremesi (derece, puf 1'de)
         public const float SquishDepth = 0.12f;        // Squish(1): ilk dip (s)
 
         // --- Gorsel olcek (TEK yer; 1,5 kadraji fazla kapliyordu) ---
@@ -240,6 +240,83 @@ namespace Bendrunner.Pufo
         // Piruet yaw'da tam tur (yuz bir an kameraya bakar); takla yayiyla ayni kutle/sertlik/sonumleme (firlayip yavaslayan).
         public const int PirouetteTurns = 1;
         public const int PowerPirouetteTurns = 2;      // yuksek ziplama: uzun piruet
+
+        // --- KUYRUK: uzun, parcali, uca dogru incelen, ucta acik tonlu tutam ---
+        // His (kelimeyle): "tatli, yumusak, hafif tembel; neseli sallanma". Feel.words karsiligi (feel/references/vocabulary.md):
+        //   Kok (govdeye bagli ilk parca; surus hedefini izler): "light, playful, a bit lazy"
+        //     -> kutle 0,45, sertlik 87,74, sonumleme 8,671 (f 2,22 Hz, zeta 0,69, ~%5 asma, ~0,43 sn'de oturur).
+        //     2,2 Hz: kosu sallanmasini (0,7-1,1 Hz) gecikmesiz izler; zeta 0,69: savrulmanin sonunda minik "tok" donus.
+        //   Zincir (her parca bir oncekinin acisini yayla izler: ikincil hareket, dalga uca dogru gecikir): "feathery, elastic"
+        //     -> kutle 0,25, sertlik 39,08, sonumleme 2,751 (f 1,99 Hz, zeta 0,44, ~%21 asma). Hafif kutle: tutam ucu
+        //     savrulmayi tasir; 0,44: geride kalip yetisirken bir kez belirgin asar, kuyruk arkadan bakinca yana supuren
+        //     S bicimi alir (tembel ama neseli). Alti asama faz gecikmesiyle dalga uca yuruyerek iner.
+        //   Gevsek (carpma/sersemleme): "light, soft, lazy" -> kutle 0,45, sertlik 43,11, sonumleme 8,28 (f 1,56 Hz,
+        //     zeta 0,94, asmasiz): kuyruk sarkar ve yavas, sallanmadan yerine oturur.
+        // Zaman adimi: zincir tek dongude 1/240 sn alt adimlarla birlikte ilerler (her alt adimda hedef = komsu parcanin
+        // o anki acisi; surus degeri kare icinde dogrusal). 30/60/144 Hz ayni egri (test). Sure, ease, zamanlayici yok:
+        // sallanma fazlari sabit acisal hizla (kosuda adim ritminden) ilerler.
+        // Duvar: komsu parcalar arasi bukulme en cok TailMaxBendDeg (kuyruk kendi ustune katlanmaz; duvar asmayi yakalar).
+        public const int TailSegments = 6;
+        public const float TailSegRootLength = 0.16f;  // ilk parca boyu (m, yerel); sonraki her parca TailSegTaper kati
+        public const float TailSegTaper = 0.92f;       // toplam yay boyu ~0,79 m (+ tutam: dumduz erisim 0,997 m)
+        public const float TailRadiusRoot = 0.085f;    // kokte yaricap (320 px hedefte ~6-7 piksel kalinlik)
+        public const float TailRadiusTip = 0.04f;      // uca dogru incelir
+        public const float TailTuftRadius = 0.11f;     // uc tutam (yuvarlak, kuyruk yonunde TailTuftStretch kat uzun)
+        public const float TailTuftStretch = 1.3f;     // uzun damla: ayaklarin yuvarlak kapsulunden ayri okunur
+        public const float TailTuftInset = 0.6f;       // tutam merkezi uc halkadan tutam yaricapinin bu kati ileride
+        public const float TailTuftLight = 0.85f;      // tutam rengi: govde rengi -> gobek kremi karisimi (acik ton)
+        /// <summary>Kokten herhangi bir kuyruk noktasina en uzak mesafe (m, yerel): en cok 1 m; yol/engel/coin kapanmaz.</summary>
+        public const float TailMaxReach = 1.0f;
+        /// <summary>
+        /// Yerde (bekleme/kosu) kuyrugun en yuksek kosesi (m, rig yerel, sekme tabanina gore). Oyun kamerasi yukaridan ve
+        /// arkadan bakar (oyuncunun ~8,6 m gerisi, 5,4 m yukarisi): govdenin gerisinde alcakta kalan kuyruk ekranda govde
+        /// tabanina gomulur, dik kivrik kuyruk ise govde siluetinin icinde kalir. Kuyruk bu yuzden yukari ve YANA egrilir
+        /// (kedi kuyrugu): sallanmanin uclarinda tutam govde siluetinin disina cikar. Tepe govde tepesinin (1,26) altinda:
+        /// bas siluetini ve yolu kapatmaz.
+        /// </summary>
+        public const float TailMaxHeight = 1.1f;
+        /// <summary>Yerde tutam merkezinin araligi (m, rig yerel): yerden kalkik (ayaklarla karismaz), basin belirgin altinda.</summary>
+        public const float TailTuftMinHeight = 0.65f;
+        public const float TailTuftMaxHeight = 1.0f;
+        public const float TailRootPitchDeg = 8f;      // dinlenme: kok geriye ve hafif yukari...
+        public const float TailCurlDeg = 8f;           // ...her parca bir oncekinden bu kadar yukari kivrilir: uc ~48 derece (dik degil:
+                                                       // dik parcalar yaw'da kendi ekseninde doner, yana tasimaz)
+        /// <summary>Kokte kalici yan egim (derece, + saga): kedi kuyrugu gibi bir yana kivrik dinlenir, arkadan siluetten tasar.</summary>
+        public const float TailYawBiasDeg = 25f;
+        public const float TailMaxBendDeg = 40f;       // duvar: komsu parcalar arasi en buyuk bukulme
+        public const float TailRootMass = 0.45f;
+        public const float TailRootStiffness = 87.74f;
+        public const float TailRootDamping = 8.671f;
+        public const float TailChainMass = 0.25f;
+        public const float TailChainStiffness = 39.08f;
+        public const float TailChainDamping = 2.751f;
+        public const float TailLimpMass = 0.45f;
+        public const float TailLimpStiffness = 43.11f;
+        public const float TailLimpDamping = 8.28f;
+        // Surus (kok hedefi; derece). Sallanma fazi sabit acisal hizla ilerler:
+        // Genislik: zincir asamalari kosu sallanmasini uca dogru buyutur (zeta 0,44; komsu bukulme duvari 40 derece), kokte
+        // 40-46 derece + yan egim ucta yana yatik parcalar verir: tutam sallanmanin bir ucunda govde siluetinin disina cikar.
+        // Onden bakan menude tutam sallanmanin uclarinda govdenin yanindan gorunur.
+        public const float TailIdleWagDeg = 30f;       // bekleme: yavas, tatli sallanma...
+        public const float TailIdleWagRate = 2.4f;     // ...rad/sn (~0,38 Hz)
+        public const float TailIdleBobDeg = 2f;        // bekleme: sallanmanin uclarinda uc hafif kalkar (2x faz)
+        public const float TailRunWagMinDeg = 40f;     // kosu: genlik hizla buyur (en yavasta)...
+        public const float TailRunWagMaxDeg = 46f;     // ...en hizlida
+        public const float TailRunWagPerStride = 0.5f; // kosu fazi adim ritmine kilitli: her iki adimda bir yana savrulma
+        public const float TailRunLiftDeg = 0f;        // kosu: ek kaldirma yok (one egilme koku zaten ~6 cm kaldirir)
+        public const float TailDragDegPerMps = 2.6f;   // yanal hiz (m/sn) basina kok ters yone savrulur (serit degisimi)
+        public const float TailDragMaxDeg = 32f;
+        // Havada: kuyruk yukari kalkar ve yanal + dikey dalgalanir (sarkan damla gibi durmaz); uc dikeyi pek gecmez.
+        public const float TailAirLiftDeg = 10f;       // havada kuyruk biraz daha yukari...
+        public const float TailAirWaveDeg = 8f;        // ...ve dikey dalgalanir (faz TailAirWaveRate ile)
+        public const float TailAirWagDeg = 30f;        // ...ayni fazla yana da savrulur
+        public const float TailAirWaveRate = 8f;       // rad/sn (~1,3 Hz)
+        public const float TailFallLiftDeg = 6f;       // dususte kuyruk biraz yukari surulur
+        public const float TailJumpKick = -80f;        // kalkis: kok pitch'ine kucuk asagi durtu (derece/sn; kuyruk geride kalir)
+        public const float TailLandKick = -200f;       // inis: kuyruk asagi carpar, sonra yayla kalkar
+        public const float TailHitDroopDeg = -24f;     // carpma/sersemleme: kuyruk sarkar
+        public const float TailStaggerKick = 120f;     // sendeleme: kok yaw'ina ters yone durtu (derece/sn)
+        public const float TailTuckRadius = 0.65f;     // kayma/dalis: govdeye gomulunce kalinlik orani (boy 0'a toplanir)
 
         // --- Govde merkezi / zemin ---
         public const float BodyHalfXZ = 0.54f;         // yumurtanin en genis yaricapi (payli)

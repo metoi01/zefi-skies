@@ -26,7 +26,8 @@ namespace Bendrunner.Pufo
     /// dogrulma; havada egilme bas one dalis. Ayrinti ve sayilar PufoTuning "KAYMA" bolumunde.
     ///
     /// Canlilik katmani: yatis (serit), takla (ziplama), yuvarlanma (egilme), kosu sallanmasi,
-    /// sevinc donusu, carpma savrulmasi, bekleme nefesi/bakisi, goz kaymasi, puf (sisme) ve blob golge.
+    /// sevinc donusu, carpma savrulmasi, bekleme nefesi/bakisi, goz kaymasi, puf (sisme), blob golge ve uzun kuyruk
+    /// (6 parcali yay zinciri: kok surusu izler, her parca bir oncekini; bkz. PufoTuning KUYRUK).
     /// Her aci bir Spring'tir; govde donus merkezi govdenin ortasidir (pivot degil). Sabit acisal hizlar
     /// (kosu fazi, yuvarlanma, nefes/bakis fazlari) zamanlayici degil, dt ile ilerleyen fazlardir.
     /// Ayarlar PufoTuning'de.
@@ -88,8 +89,6 @@ namespace Bendrunner.Pufo
         private Spring3 _tuftPos;     // govde tepesine gecikmeli bagli (rig yerel uzayi)
         private Spring _footRun;      // 0..1 kosu ayak hareketi karisimi
         private Spring _footSpread;   // 0..1 sevinc ayak acilmasi
-        private Spring _tailBack;     // 0..1 kuyruk geriye yatma
-        private Spring _tailSwing;    // kuyruk yan savrulma (x)
         private Spring _flip;         // derece: takla (pitch), hedef _flipTarget
         private Spring _roll;         // derece: yuvarlanma (pitch), hedef sabit hizla ilerler
         private Spring _curl;         // 0..1: top gibi kivrilma (yuvarlanirken)
@@ -112,6 +111,24 @@ namespace Bendrunner.Pufo
         private Spring _sideRoll;     // derece: karin ustu uzun eksen etrafinda yan yatis (SlideSidePreset)
         private float _slideSide = 1f; // yan yatis yonu: son serit degisimi (+1 sag, -1 sol)
         private static readonly Vector3 TailTuckPos = new Vector3(0f, 0.34f, -0.40f);
+        // Kuyruk koku (govde yerel): govdenin alt-arka yuzeyinin ~3 cm icinde (kok halkasi govdeye gomulu, alcak)
+        private static readonly Vector3 TailAnchor = new Vector3(0f, 0.28f, -0.42f);
+
+        // Kuyruk: TailSegments parca, acilar govde ekseninde (derece; yaw + saga, pitch + yukari). [0] kok.
+        // Kok surus hedefini izler; her parca bir oncekini yayla izler (ikincil hareket). Bkz. PufoTuning KUYRUK.
+        private const int TailSides = 8;      // halka kose sayisi (320 px hedefte yeterince yuvarlak)
+        private const int TuftRings = 5;      // uc tutamin ic enlem halkasi sayisi
+        private const float TailSubStep = 1f / 240f; // zincirin ortak alt adimi (Spring ile ayni)
+        private Spring[] _tailYaw, _tailPitch;
+        private float _tailPhase;             // rad: sallanma fazi (sabit acisal hiz; kosuda adim ritminden)
+        private float _tailDriveYaw, _tailDrivePitch; // onceki karenin surus degeri (alt adimlarda dogrusal)
+        private float _tailBodyYaw;           // onceki karenin govde yaw'i (derece): parcalar eylemsizlikle geride kalir
+        private bool _tailLimp;
+        private Vector3 _lastPos;
+        private float _vxLocal;               // rig yerel yanal hiz (m/sn; yalniz gorsel)
+        private Mesh _tailMesh;
+        private Vector3[] _tailV, _tailN, _tailJ, _tailT, _tailN1;
+        private Vector3 _tailAnchorLocal, _tailTuftLocal;
         // tutamin karin ustu yonu (rig yerel): yukari ve kameraya (arkaya) dogru
         private static readonly Vector3 TuftSideDir = new Vector3(0f, 0.45f, -0.89f);
 
@@ -160,7 +177,6 @@ namespace Bendrunner.Pufo
         private float _groundWorldY;
         private bool _reduced;
 
-        private Vector3 _tailRest;
         private Vector3 _footLBase, _footRBase;
         private Vector3 _cheekLRest, _cheekRRest, _cheekScale;
 
@@ -376,6 +392,47 @@ namespace Bendrunner.Pufo
         public float Smile01 => _smile != null ? _smile.Value : 0f;
         public float Wink01 => _wink != null ? _wink.Value : 0f;
 
+        /// <summary>Kuyruk parca sayisi.</summary>
+        public int TailSegmentCount => _tailYaw != null ? _tailYaw.Length : 0;
+
+        /// <summary>i. kuyruk parcasinin govde eksenindeki yaw / pitch acisi (derece; test).</summary>
+        public float TailYawDeg(int i) => _tailYaw[i].Value;
+        public float TailPitchDeg(int i) => _tailPitch[i].Value;
+
+        /// <summary>Kuyruk kokunun ve uc tutam merkezinin rig yerel konumu (son Apply).</summary>
+        public Vector3 TailAnchorLocal => _tailAnchorLocal;
+        public Vector3 TailTuftLocal => _tailTuftLocal;
+
+        /// <summary>Kuyruk mesh'i (tek MeshRenderer; koseler "Tail" nesnesinin yerel uzayinda, nesne tutam merkezinde).</summary>
+        public Mesh TailMesh => _tailMesh;
+
+        /// <summary>Kokten en uzak kuyruk kosesinin mesafesi (m, rig yerel; test: TailMaxReach).</summary>
+        public float TailReachNow()
+        {
+            float m = 0f;
+            if (_tailV == null) return m;
+            for (int i = 0; i < _tailV.Length; i++) m = Mathf.Max(m, (_tailV[i] + _tailTuftLocal - _tailAnchorLocal).magnitude);
+            return m;
+        }
+
+        /// <summary>Kuyrugun en one (kosu yonu, rig yerel +z) uzanan kosesi (m; test: yol tarafina uzanmaz).</summary>
+        public float TailFrontNow()
+        {
+            float m = float.MinValue;
+            if (_tailV == null) return 0f;
+            for (int i = 0; i < _tailV.Length; i++) m = Mathf.Max(m, _tailV[i].z + _tailTuftLocal.z);
+            return m;
+        }
+
+        /// <summary>Kuyrugun en yuksek kosesi (m, rig yerel y; test: TailMaxHeight).</summary>
+        public float TailTopNow()
+        {
+            float m = float.MinValue;
+            if (_tailV == null) return 0f;
+            for (int i = 0; i < _tailV.Length; i++) m = Mathf.Max(m, _tailV[i].y + _tailTuftLocal.y);
+            return m;
+        }
+
         /// <summary>Iki goz arasi noktanin dunya konumu (yuz yonu testi).</summary>
         public Vector3 FaceWorld => _eyeL != null ? 0.5f * (_eyeL.position + _eyeR.position) : transform.position;
 
@@ -407,6 +464,11 @@ namespace Bendrunner.Pufo
         private void OnDestroy()
         {
             _mats?.Dispose();
+            if (_tailMesh != null)
+            {
+                if (Application.isPlaying) Destroy(_tailMesh); else DestroyImmediate(_tailMesh);
+                _tailMesh = null;
+            }
         }
 
         private void LateUpdate()
@@ -467,6 +529,7 @@ namespace Bendrunner.Pufo
                 _sqPhase = SquashPhase.Crouch;
             }
             _tuftPos.Impulse(new Vector3(0f, -PufoTuning.JumpTuftKick, 0f));
+            _tailPitch[0].Impulse(PufoTuning.TailJumpKick); // kalkista kuyruk geride (asagi) kalir, havada yukari dalgalanir
             _eyeY.Impulse(PufoTuning.CrouchEyeKick);
         }
 
@@ -491,6 +554,7 @@ namespace Bendrunner.Pufo
             float k = 0.5f + Mathf.Clamp01(fall / PufoTuning.LandRefSpeed);
             _lean.Impulse(PufoTuning.LandNodKick * k);
             _tuftPos.Impulse(new Vector3(0f, -PufoTuning.LandTuftKick * k, 0f));
+            _tailPitch[0].Impulse(PufoTuning.TailLandKick * k); // kuyruk asagi carpar, yayla kalkar
             _eyeY.Impulse(PufoTuning.LandEyeKick);
             // yarim kalmis takla/piruet en yakin (ileri) tam turda biter; sonra mod 360 gorunmez sarilir
             _flipTarget = PufoMath.SettleTurn(_flip.Value, _flip.Velocity, _flip.Mass, _flip.Damping, PufoTuning.TurnSettleBias);
@@ -565,7 +629,7 @@ namespace Bendrunner.Pufo
             float dir = Mathf.Sign(delta);
             _hitSide = (int)dir;
             _tuftPos.Impulse(new Vector3(-dir * LaneTuftKick, 0f, 0f)); // tutam hareketin tersine kalir
-            _tailSwing.Impulse(-dir * PufoTuning.LaneTailKick);         // kuyruk de geride savrulur
+            _tailYaw[0].Impulse(-dir * PufoTuning.LaneTailKick);       // kuyruk de geride savrulur (zincir gec yetisir)
             // yatis ve yaw: olay anindaki serit farkindan tepe acisi; yay geri toplar
             _bank.Impulse(PufoMath.ImpulseToPeak(_bank, PufoMath.BankPeak(delta)));
             _yaw.Impulse(PufoMath.ImpulseToPeak(_yaw, PufoMath.YawPeak(delta)));
@@ -628,6 +692,7 @@ namespace Bendrunner.Pufo
             _stagger.Impulse(PufoMath.ImpulseToPeak(_stagger, s * StaggerPeak));
             _bank.Impulse(PufoMath.ImpulseToPeak(_bank, -s * StaggerBankDeg));
             _tuftPos.Impulse(new Vector3(-s * HitTuftKick, 0f, 0f));
+            _tailYaw[0].Impulse(-s * PufoTuning.TailStaggerKick);
         }
 
         /// <summary>
@@ -751,7 +816,7 @@ namespace Bendrunner.Pufo
 
         private struct Targets
         {
-            public float S, Lean, Eye, TuftScale, Spread, Run, Tail, Bank, Curl, Ground, Gaze;
+            public float S, Lean, Eye, TuftScale, Spread, Run, Bank, Curl, Ground, Gaze;
         }
 
         /// <summary>Rig'i dt kadar ilerletir (LateUpdate Time.deltaTime ile cagirir; test elle cagirabilir).</summary>
@@ -766,6 +831,9 @@ namespace Bendrunner.Pufo
             // Dikey hiz ve ucus (yalniz gorsel hedefler): rig konumundan; isinlanma sicramasi kirpilir
             float wy = transform.position.y;
             _vy = _hasLastY ? Mathf.Clamp((wy - _lastY) / dt, -40f, 40f) : 0f;
+            // yanal hiz (rig ekseninde; kuyruk savrulmasi): ayni kirpma
+            _vxLocal = _hasLastY ? Mathf.Clamp(Vector3.Dot(transform.position - _lastPos, transform.right) / dt, -40f, 40f) : 0f;
+            _lastPos = transform.position;
             _lastY = wy;
             _hasLastY = true;
             _flying = wy - _groundWorldY > PufoTuning.AirMinHeight;
@@ -855,8 +923,6 @@ namespace Bendrunner.Pufo
                 _eyeY.Snap(t.Eye);
                 _footSpread.Snap(t.Spread);
                 _footRun.Snap(0f);
-                _tailBack.Snap(0f);
-                _tailSwing.Snap(0f);
                 _tuftScale.Snap(1f);
                 _idleW.Snap(0f);
                 _gaze.Snap(0f);
@@ -872,8 +938,6 @@ namespace Bendrunner.Pufo
                 _eyeY.Step(t.Eye, dt);
                 _footSpread.Step(t.Spread, dt);
                 _footRun.Step(t.Run, dt);
-                _tailBack.Step(t.Tail, dt);
-                _tailSwing.Step(0f, dt);
                 _tuftScale.Step(t.TuftScale, dt);
                 _idleW.Step(_state == PufoState.Idle ? 1f : 0f, dt);
                 _gaze.Step(t.Gaze, dt);
@@ -914,10 +978,11 @@ namespace Bendrunner.Pufo
             }
             if (still) _diveFwd.Snap(0f);
             else _diveFwd.Step(_slidePhase == PufoSlidePhase.Dive ? 1f : 0f, dt);
+            StepTail(dt, still);
             Rewrap(_flip, ref _flipTarget);
             Rewrap(_spin, ref _spinTarget);
             Rewrap(_roll, ref _rollBase);
-            Rewrap(_yaw, ref _yawTarget);
+            _tailBodyYaw -= Rewrap(_yaw, ref _yawTarget); // tam tur kaydirma kuyruk eylemsizligine donus sayilmaz
 
             Apply(dt, still);
         }
@@ -1192,15 +1257,169 @@ namespace Bendrunner.Pufo
             return rad >= tau ? rad - tau : rad;
         }
 
-        /// <summary>Tam tur kadar kaydir: gorunum ayni, sayilar kucuk kalir (yayin hizi korunur).</summary>
-        private static void Rewrap(Spring sp, ref float target)
+        /// <summary>Tam tur kadar kaydir: gorunum ayni, sayilar kucuk kalir (yayin hizi korunur). Kaydirma miktarini dondurur.</summary>
+        private static float Rewrap(Spring sp, ref float target)
         {
             float k = 360f * Mathf.Floor((sp.Value + 180f) / 360f);
-            if (k == 0f) return;
+            if (k == 0f) return 0f;
             float v = sp.Velocity;
             sp.Snap(sp.Value - k);
             sp.Impulse(v);
             target -= k;
+            return k;
+        }
+
+        // ------------------------------------------------------------------ Kuyruk
+
+        /// <summary>Kuyruk cercevesinin yaw'i (derece; govde yaw'i, piruet haric: bkz. Apply rTail).</summary>
+        private float TailBodyYawNow()
+        {
+            return _yaw.Value + _look.Value + _sideYaw.Value;
+        }
+
+        /// <summary>Hareketi azalt / kurulum: kuyruk dinlenme pozunda durur (sallanma yok).</summary>
+        private void SnapTailRest()
+        {
+            for (int i = 0; i < _tailYaw.Length; i++)
+            {
+                _tailYaw[i].Snap(PufoTuning.TailYawBiasDeg);
+                _tailPitch[i].Snap(PufoTuning.TailRootPitchDeg + i * PufoTuning.TailCurlDeg);
+            }
+            _tailDriveYaw = PufoTuning.TailYawBiasDeg;
+            _tailDrivePitch = PufoTuning.TailRootPitchDeg;
+            _tailBodyYaw = TailBodyYawNow();
+        }
+
+        /// <summary>
+        /// Kok surus hedefi (derece), kare SONU degeri: once faz ilerler (sabit acisal hiz; kosuda adim ritminden),
+        /// sonra durumdan hedef. Alt adimlar onceki karenin degerinden buna dogrusal gider: kare hizindan bagimsiz.
+        /// </summary>
+        private void TailDrive(float dt, out float yaw, out float pitch, out float drag)
+        {
+            yaw = 0f;
+            pitch = 0f;
+            float rate = PufoTuning.TailIdleWagRate;
+            if (_state == PufoState.Run && _runSpeed01 > 0f) rate = RunCadence * Mathf.PI * PufoTuning.TailRunWagPerStride;
+            else if (_state == PufoState.Jump || _state == PufoState.Cheer) rate = PufoTuning.TailAirWaveRate;
+            _tailPhase = Wrap2Pi(_tailPhase + rate * dt);
+            bool dive = _slidePhase == PufoSlidePhase.Dive;
+            switch (_state)
+            {
+                case PufoState.Run:
+                    if (_runSpeed01 > 0f)
+                    {
+                        // adim ritmine kilitli faz; genlik hizla buyur, kuyruk geride alcak akar
+                        yaw = Mathf.Lerp(PufoTuning.TailRunWagMinDeg, PufoTuning.TailRunWagMaxDeg, _runSpeed01) * Mathf.Sin(_tailPhase);
+                        pitch = PufoTuning.TailRunLiftDeg * _runSpeed01;
+                    }
+                    else
+                    {
+                        yaw = PufoTuning.TailIdleWagDeg * Mathf.Sin(_tailPhase);
+                        pitch = PufoTuning.TailIdleBobDeg * Mathf.Sin(_tailPhase) * Mathf.Sin(_tailPhase);
+                    }
+                    break;
+                case PufoState.Idle:
+                    yaw = PufoTuning.TailIdleWagDeg * Mathf.Sin(_tailPhase);
+                    pitch = PufoTuning.TailIdleBobDeg * Mathf.Sin(_tailPhase) * Mathf.Sin(_tailPhase); // uclarda uc hafif kalkar
+                    break;
+                case PufoState.Cheer:
+                    // sevinc: daha hizli, genis sallanma
+                    yaw = PufoTuning.TailRunWagMaxDeg * Mathf.Sin(_tailPhase);
+                    pitch = PufoTuning.TailIdleBobDeg * Mathf.Sin(_tailPhase) * Mathf.Sin(_tailPhase);
+                    break;
+                case PufoState.Jump:
+                    // havada yukari kalkar, yanal + dikey dalgalanir (sarkan damla gibi durmaz); dususte yukari surulur
+                    yaw = PufoTuning.TailAirWagDeg * Mathf.Sin(_tailPhase);
+                    pitch = PufoTuning.TailAirLiftDeg + PufoTuning.TailAirWaveDeg * Mathf.Sin(2f * _tailPhase)
+                            + (_flying ? PufoTuning.TailFallLiftDeg * PufoMath.Fall01(_vy) : 0f);
+                    break;
+                case PufoState.Hit:
+                    pitch = PufoTuning.TailHitDroopDeg; // gevsek: sarkar
+                    break;
+            }
+            if (dive || _state == PufoState.Slide) { yaw = 0f; pitch = 0f; } // govdeye toplanir (geometri _tailTuck ile)
+            else if (_state != PufoState.Hit) yaw += PufoTuning.TailYawBiasDeg; // kedi kuyrugu: bir yana kivrik dinlenir
+
+            // serit degisimi: yanal hizin tersine savrulur (ikincil hareketle uca dogru gecikir). Yanal hiz karenin
+            // ORTALAMASI oldugu icin alt adimlarda sabit tutulur (dogrusal ara deger 30 Hz'de yarim kare geciktirirdi).
+            drag = Mathf.Clamp(-PufoTuning.TailDragDegPerMps * _vxLocal, -PufoTuning.TailDragMaxDeg, PufoTuning.TailDragMaxDeg);
+            // puf: titreme (tutam fazi; sabit acisal hiz)
+            yaw += PufoTuning.PuffTailTremble * Mathf.Max(0f, _puff.Value) * Mathf.Sin(_tuftPhase * 1.3f);
+            pitch += PufoTuning.TailRootPitchDeg;
+        }
+
+        // Kuyruk zinciri: kok surus hedefini, her parca bir oncekini izler. Tum parcalar ORTAK 1/240 sn alt adimla
+        // birlikte ilerler (kare hizindan bagimsiz); surus kare icinde dogrusal, govde yaw'i alt adimlara bolunur.
+        private void StepTail(float dt, bool still)
+        {
+            if (still)
+            {
+                SnapTailRest();
+                return;
+            }
+
+            TailDrive(dt, out float driveYaw, out float drivePitch, out float drag);
+
+            // Gevsek (carpma): zincir "light, soft, lazy" ayarina gecer; cikinca "feathery, playful" (konum/hiz korunur)
+            bool limp = _state == PufoState.Hit;
+            if (limp != _tailLimp)
+            {
+                _tailLimp = limp;
+                for (int i = 1; i < _tailYaw.Length; i++)
+                {
+                    float m = limp ? PufoTuning.TailLimpMass : PufoTuning.TailChainMass;
+                    float k = limp ? PufoTuning.TailLimpStiffness : PufoTuning.TailChainStiffness;
+                    float c = limp ? PufoTuning.TailLimpDamping : PufoTuning.TailChainDamping;
+                    PufoMath.SetParams(_tailYaw[i], m, k, c);
+                    PufoMath.SetParams(_tailPitch[i], m, k, c);
+                }
+            }
+
+            float bodyYaw = TailBodyYawNow();
+            float dYaw = bodyYaw - _tailBodyYaw;
+            _tailBodyYaw = bodyYaw;
+
+            int n = Mathf.Max(1, Mathf.CeilToInt(dt / TailSubStep - 1e-4f));
+            float h = dt / n;
+            float shift = -dYaw / n;
+            float curl = PufoTuning.TailCurlDeg;
+            for (int k = 1; k <= n; k++)
+            {
+                float u = k / (float)n;
+                _tailYaw[0].Step(Mathf.Lerp(_tailDriveYaw, driveYaw, u) + drag, h);
+                _tailPitch[0].Step(Mathf.Lerp(_tailDrivePitch, drivePitch, u), h);
+                for (int i = 1; i < _tailYaw.Length; i++)
+                {
+                    // eylemsizlik: govde donerken parca dunyada yerinde kalmak ister (hiz korunur)
+                    Shift(_tailYaw[i], shift);
+                    _tailYaw[i].Step(_tailYaw[i - 1].Value, h);
+                    _tailPitch[i].Step(_tailPitch[i - 1].Value + curl, h);
+                    TailWall(_tailYaw[i], _tailYaw[i - 1], 0f);
+                    TailWall(_tailPitch[i], _tailPitch[i - 1], curl);
+                }
+            }
+            _tailDriveYaw = driveYaw;
+            _tailDrivePitch = drivePitch;
+        }
+
+        private static void Shift(Spring sp, float d)
+        {
+            if (d == 0f) return;
+            float v = sp.Velocity;
+            sp.Snap(sp.Value + d);
+            sp.Impulse(v);
+        }
+
+        // Duvar: komsu parcayla bukulme en cok TailMaxBendDeg; asan parca sinira oturur ve komsunun hiziyla gider.
+        private static void TailWall(Spring sp, Spring parent, float offset)
+        {
+            float rel = sp.Value - (parent.Value + offset);
+            float max = PufoTuning.TailMaxBendDeg;
+            if (rel > max || rel < -max)
+            {
+                sp.Snap(parent.Value + offset + Mathf.Sign(rel) * max);
+                sp.Impulse(parent.Velocity);
+            }
         }
 
         private void ResetMotion()
@@ -1221,11 +1440,11 @@ namespace Bendrunner.Pufo
             switch (st)
             {
                 case PufoState.Run:
-                    t.Run = 1f; t.Tail = _runSpeed01;
+                    t.Run = 1f;
                     if (!still) t.Lean = PufoMath.RunLean(_runSpeed01);
                     break;
                 case PufoState.Jump:
-                    t.S = JumpStretch; t.Eye = 1.2f; t.Tail = 0.6f * _runSpeed01; t.Ground = 0f;
+                    t.S = JumpStretch; t.Eye = 1.2f; t.Ground = 0f;
                     if (!still && _flying)
                     {
                         // havada dikey hizdan: yukselis uzamasi, tepede yuvarlak + iri goz + sarkan ayak, dusus uzamasi
@@ -1236,7 +1455,7 @@ namespace Bendrunner.Pufo
                     }
                     break;
                 case PufoState.Slide:
-                    t.TuftScale = 0.9f; t.Tail = 0.2f;
+                    t.TuftScale = 0.9f;
                     if (still) { t.S = PufoTuning.SlideReducedS; t.Eye = 0.5f; break; } // donus yok: basik alcak poz
                     switch (_slidePhase)
                     {
@@ -1260,7 +1479,7 @@ namespace Bendrunner.Pufo
             // Havada egilme sirada: bas one dalis, akisa uzamis, iri goz (ucus pozunun ustune yazar)
             if (!still && _slidePhase == PufoSlidePhase.Dive && st != PufoState.Slide && st != PufoState.Hit)
             {
-                t.S = PufoTuning.SlideDiveS; t.Eye = 1.15f; t.Lean = 0f; t.Spread = 0f; t.Tail = 0.8f;
+                t.S = PufoTuning.SlideDiveS; t.Eye = 1.15f; t.Lean = 0f; t.Spread = 0f;
             }
             return t;
         }
@@ -1357,14 +1576,17 @@ namespace Bendrunner.Pufo
             _cheekL.localRotation = Quaternion.Euler(-cTilt, -41f, 0f);
             _cheekR.localRotation = Quaternion.Euler(-cTilt, 41f, 0f);
 
-            // Kuyruk geriye yatar, yana savrulur, puf'ta titrer
-            float tb = _tailBack.Value;
-            float tremble = still ? 0f : Mathf.Sin(_tuftPhase * 1.3f) * PufoTuning.PuffTailTremble * pc;
-            // Kayma/dalis: kuyruk govdeye gomulur (devrik govdede kameraya donen konturlu kure "halka/delik" gibi okunuyordu)
-            float tk = Mathf.Clamp01(_tailTuck.Value);
-            _tail.localPosition = Vector3.Lerp(_tailRest + new Vector3(_tailSwing.Value + tremble, 0.06f * tb, -0.06f * tb), TailTuckPos, tk);
-            float tsc = 0.2f * (1f - 0.35f * tk);
-            _tail.localScale = new Vector3(tsc, tsc, tsc);
+            // Kuyruk: zincir acilarindan tup + uc tutam (tek mesh). Kayma/dalis: govdeye gomulur
+            // (devrik govdede kameraya donen konturlu kuyruk "halka/delik" gibi okunuyordu).
+            // Takla ve piruet donusunu IZLEMEZ: yuvarlak govde doner, kuyruk arkada kalir. Izleseydi ~1 m'lik kuyruk
+            // ~3000 derece/sn taklada kare basina ~1 m supurup govdenin ustunden kameranin onune gecerdi.
+            // Egilme (kosu/inis/carpma) yalniz koku tasir: yon cercevesi egilmeyi izlerse egilme yayi anlik donup tum kuyrugu
+            // bir karede kaldirir, kuyruk yaylari geriden yetisirdi (kosuya geciste tutam ~15 cm sicrardi).
+            Quaternion rTailYaw = Quaternion.AngleAxis(_yaw.Value + _look.Value + _sideYaw.Value, Vector3.up)
+                                  * Quaternion.AngleAxis(_bank.Value + _sideRoll.Value, Vector3.forward);
+            Quaternion rTailAnchor = rTailYaw * Quaternion.AngleAxis(_lean.Value + _roll.Value, Vector3.right);
+            Quaternion rTailDir = rTailYaw * Quaternion.AngleAxis(_roll.Value, Vector3.right);
+            ApplyTail(rTailAnchor, rTailDir, pivot, centerLocal, bs, pm);
 
             // Ayaklar: sirayla ileri-geri (faz), sevincte acilir; buyuk donuslerde (yaw, takla, yuvarlanma, yan yatma) govdeyle doner
             float run = _footRun.Value;
@@ -1438,6 +1660,184 @@ namespace Bendrunner.Pufo
             _shadow.localScale = new Vector3(d / ls, d / ls * (1f + PufoTuning.SlideDiveShadowStretch * fw), d / ls);
         }
 
+        // Kuyruk mesh'i: eklemler zincir acilarindan (govde donusu rBody ile; govde ezilme olcegi kuyruga gecmez), halkalar
+        // paralel tasinan cerceveyle, uc tutam basik elipsoid. Koseler "Tail" nesnesinin yerelinde; nesne tutam merkezinde
+        // (PixelToon kontur sisirmesi nesne merkezinden koseye yonu kullanir: tutam kuresi ve tup icin tutarli yon).
+        // rAnchor: kokun govde uzerindeki yerini tasiyan cerceve (govde donusu, takla/piruet haric); kok govde merkezinin
+        // (pivot) etrafinda bu cercevede. rBody: parca yonlerinin cercevesi (ayni, egilme haric).
+        private void ApplyTail(Quaternion rAnchor, Quaternion rBody, Vector3 pivot, float centerLocal, Vector3 bs, float pm)
+        {
+            if (_tailMesh == null) return;
+            int nSeg = _tailYaw.Length;
+            float tk = Mathf.Clamp01(_tailTuck.Value);
+            float lenScale = 1f - tk;                                   // kayma: boy kokte toplanir
+            float radScale = Mathf.Lerp(1f, PufoTuning.TailTuckRadius, tk) * Mathf.Sqrt(Mathf.Max(0.5f, pm));
+            Vector3 anchorBody = Vector3.Lerp(TailAnchor, TailTuckPos, tk);
+            Vector3 anchor = pivot + rAnchor * (Vector3.Scale(bs, anchorBody) - new Vector3(0f, centerLocal, 0f));
+            _tailAnchorLocal = anchor;
+
+            // zemin (rig yerel): kuyruk zemine girmez
+            float ls = Mathf.Max(1e-4f, transform.lossyScale.y);
+            float floor = (_groundWorldY - transform.position.y) / ls;
+
+            _tailJ[0] = anchor;
+            for (int i = 0; i < nSeg; i++)
+            {
+                Vector3 dir = rBody * PufoMath.TailDirection(_tailYaw[i].Value, _tailPitch[i].Value);
+                Vector3 p = _tailJ[i] + dir * (PufoMath.TailSegmentLength(i) * lenScale);
+                float minY = floor + PufoMath.TailRadius(i + 1) * radScale + 0.01f;
+                if (p.y < minY) p.y = minY;
+                _tailJ[i + 1] = p;
+                _tailT[i] = dir;
+            }
+            // halka teget yonleri: komsu parcalarin ortalamasi (uclarda parcanin kendisi); boy 0'da aci yonu
+            for (int i = 0; i < nSeg; i++)
+            {
+                Vector3 d = _tailJ[i + 1] - _tailJ[i];
+                if (d.sqrMagnitude > 1e-8f) _tailT[i] = d.normalized;
+            }
+            Vector3 tip = _tailT[nSeg - 1];
+            Vector3 tuftC = _tailJ[nSeg] + tip * (PufoTuning.TailTuftRadius * PufoTuning.TailTuftInset * radScale);
+            _tailTuftLocal = tuftC;
+            _tail.localPosition = tuftC;
+
+            // paralel tasinan cerceve: n1 kokte govdenin sag ekseninden, her halkada tegete dik izdusum
+            Vector3 n1 = rBody * Vector3.right;
+            int v = 0;
+            for (int j = 0; j <= nSeg; j++)
+            {
+                Vector3 t = j == 0 ? _tailT[0] : j == nSeg ? _tailT[nSeg - 1] : (_tailT[j - 1] + _tailT[j]).normalized;
+                if (t.sqrMagnitude < 1e-6f) t = _tailT[Mathf.Min(j, nSeg - 1)];
+                n1 -= t * Vector3.Dot(n1, t);
+                if (n1.sqrMagnitude < 1e-6f) n1 = Vector3.Cross(rBody * Vector3.up, t);
+                n1.Normalize();
+                _tailN1[j] = n1;
+                Vector3 n2 = Vector3.Cross(t, n1);
+                float r = PufoMath.TailRadius(j) * radScale;
+                for (int s = 0; s < TailSides; s++)
+                {
+                    float th = 2f * Mathf.PI * s / TailSides;
+                    Vector3 radial = Mathf.Cos(th) * n1 + Mathf.Sin(th) * n2;
+                    _tailV[v] = _tailJ[j] + radial * r - tuftC;
+                    _tailN[v] = radial;
+                    v++;
+                }
+            }
+            // uc kapaklari (kok govdede gomulu; uc tutamin icinde): kapali kabuk, kontur pasi icini boyamaz
+            Vector3 t0 = _tailT[0];
+            _tailV[v] = _tailJ[0] - t0 * (PufoMath.TailRadius(0) * radScale * 0.6f) - tuftC; _tailN[v] = -t0; v++;
+            _tailV[v] = _tailJ[nSeg] + tip * (PufoMath.TailRadius(nSeg) * radScale * 0.6f) - tuftC; _tailN[v] = tip; v++;
+
+            // uc tutam: kuyruk yonunde TailTuftStretch kat uzun elipsoid
+            Vector3 tn1 = _tailN1[nSeg];
+            Vector3 tn2 = Vector3.Cross(tip, tn1);
+            float R = PufoTuning.TailTuftRadius * radScale, st = PufoTuning.TailTuftStretch;
+            for (int k = 0; k < TuftRings; k++)
+            {
+                float ph = Mathf.PI * (k + 1) / (TuftRings + 1);
+                float along = -Mathf.Cos(ph), rad = Mathf.Sin(ph);
+                for (int s = 0; s < TailSides; s++)
+                {
+                    float th = 2f * Mathf.PI * s / TailSides;
+                    Vector3 radial = Mathf.Cos(th) * tn1 + Mathf.Sin(th) * tn2;
+                    _tailV[v] = R * (along * st * tip + rad * radial);
+                    _tailN[v] = (along / st * tip + rad * radial).normalized;
+                    v++;
+                }
+            }
+            _tailV[v] = -tip * (R * st); _tailN[v] = -tip; v++;
+            _tailV[v] = tip * (R * st); _tailN[v] = tip; v++;
+
+            _tailMesh.vertices = _tailV;
+            _tailMesh.normals = _tailN;
+            _tailMesh.RecalculateBounds();
+        }
+
+        private void BuildTail(Color32 body, Color32 belly)
+        {
+            int nSeg = PufoTuning.TailSegments;
+            int ringVerts = (nSeg + 1) * TailSides;
+            int rootPole = ringVerts, tipPole = ringVerts + 1, tuftBase = ringVerts + 2;
+            int tuftA = tuftBase + TuftRings * TailSides, tuftB = tuftA + 1;
+            int count = tuftB + 1;
+            _tailV = new Vector3[count];
+            _tailN = new Vector3[count];
+            _tailJ = new Vector3[nSeg + 1];
+            _tailT = new Vector3[nSeg];
+            _tailN1 = new Vector3[nSeg + 1];
+
+            var tris = new System.Collections.Generic.List<int>();
+            // tup: (a, b, c) ve (b, d, c) disa bakar (a halka j, b ayni halka sonraki kose, c/d sonraki halka)
+            for (int j = 0; j < nSeg; j++)
+                for (int s = 0; s < TailSides; s++)
+                {
+                    int s1 = (s + 1) % TailSides;
+                    int a = j * TailSides + s, b = j * TailSides + s1, c = (j + 1) * TailSides + s, d = (j + 1) * TailSides + s1;
+                    tris.Add(a); tris.Add(b); tris.Add(c);
+                    tris.Add(b); tris.Add(d); tris.Add(c);
+                }
+            int last = nSeg * TailSides;
+            for (int s = 0; s < TailSides; s++)
+            {
+                int s1 = (s + 1) % TailSides;
+                tris.Add(rootPole); tris.Add(s1); tris.Add(s);                 // kok kapagi (-t)
+                tris.Add(tipPole); tris.Add(last + s); tris.Add(last + s1);    // uc kapagi (+t)
+            }
+            // tutam: enlem halkalari -t kutbundan +t kutbuna
+            for (int k = 0; k < TuftRings - 1; k++)
+                for (int s = 0; s < TailSides; s++)
+                {
+                    int s1 = (s + 1) % TailSides;
+                    int a = tuftBase + k * TailSides + s, b = tuftBase + k * TailSides + s1;
+                    int c = tuftBase + (k + 1) * TailSides + s, d = tuftBase + (k + 1) * TailSides + s1;
+                    tris.Add(a); tris.Add(b); tris.Add(c);
+                    tris.Add(b); tris.Add(d); tris.Add(c);
+                }
+            int tl = tuftBase + (TuftRings - 1) * TailSides;
+            for (int s = 0; s < TailSides; s++)
+            {
+                int s1 = (s + 1) % TailSides;
+                tris.Add(tuftA); tris.Add(tuftBase + s1); tris.Add(tuftBase + s);
+                tris.Add(tuftB); tris.Add(tl + s); tris.Add(tl + s1);
+            }
+
+            // Renk: malzeme taban rengi gobek kremi (en acik); tup koseleri govde/gobek orani (= tam govde tonu, uc bantta),
+            // tutam koseleri ikisinin TailTuftLight karisimi (hafif acik ton). Tek malzeme, tek cizim.
+            Color cb = body, cl = belly;
+            var tube = new Color(cb.r / Mathf.Max(1e-3f, cl.r), cb.g / Mathf.Max(1e-3f, cl.g), cb.b / Mathf.Max(1e-3f, cl.b), 1f);
+            Color tuftCol = Color.Lerp(tube, Color.white, PufoTuning.TailTuftLight);
+            var cols = new Color[count];
+            for (int i = 0; i < count; i++) cols[i] = i < tuftBase ? tube : tuftCol;
+
+            _tailMesh = new Mesh { name = "PufoTail" };
+            _tailMesh.MarkDynamic();
+            _tailMesh.vertices = _tailV;
+            _tailMesh.normals = _tailN;
+            _tailMesh.colors = cols;
+            _tailMesh.SetTriangles(tris, 0);
+
+            var go = new GameObject("Tail");
+            _tail = go.transform;
+            _tail.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = _tailMesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = _mats.GetVertexTinted(belly);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+
+            _tailYaw = new Spring[nSeg];
+            _tailPitch = new Spring[nSeg];
+            for (int i = 0; i < nSeg; i++)
+            {
+                bool root = i == 0;
+                float m = root ? PufoTuning.TailRootMass : PufoTuning.TailChainMass;
+                float k = root ? PufoTuning.TailRootStiffness : PufoTuning.TailChainStiffness;
+                float c = root ? PufoTuning.TailRootDamping : PufoTuning.TailChainDamping;
+                _tailYaw[i] = new Spring(m, k, c);
+                _tailPitch[i] = new Spring(m, k, c);
+            }
+        }
+
         // ------------------------------------------------------------------ Kurulum
 
         /// <summary>Poz tablosundaki parcalari ilkellerle kurar (tek sefer; collider yok).</summary>
@@ -1464,8 +1864,8 @@ namespace Bendrunner.Pufo
             _cheekL.localRotation = Quaternion.Euler(0f, -41f, 0f);
             _cheekR.localRotation = Quaternion.Euler(0f, 41f, 0f);
 
-            _tailRest = new Vector3(0f, 0.28f, -0.52f);
-            _tail = Part("Tail", PrimitiveType.Sphere, _body, _tailRest, new Vector3(0.2f, 0.2f, 0.2f), body, true);
+            // Kuyruk: tek dinamik mesh (tup + uc tutam), rig kokunde; govdeye kok noktasindan bagli (ApplyTail)
+            BuildTail(body, belly);
 
             // Ayaklar: yatay kapsul (uzun eksen Z), rig kokunde (ezilmeden yerde kalir)
             _footLBase = new Vector3(-FootRestX, FootRestY, FootRestZ);
@@ -1491,8 +1891,6 @@ namespace Bendrunner.Pufo
             _tuftScale = SpringPresets.Create(SpringPreset.TuftAiry, 1f);
             _footRun = SpringPresets.Create(SpringPreset.LightSnappy);
             _footSpread = SpringPresets.Create(SpringPreset.LightSnappy);
-            _tailBack = SpringPresets.Create(SpringPreset.AirySoft);
-            _tailSwing = SpringPresets.Create(SpringPreset.AiryLoose);
             _flip = new Spring(PufoTuning.FlipMass, PufoTuning.FlipStiffness, PufoTuning.FlipDamping);
             _roll = SpringPresets.Create(PufoTuning.SlideRollPreset);
             _curl = SpringPresets.Create(PufoTuning.CurlPreset);
@@ -1519,6 +1917,7 @@ namespace Bendrunner.Pufo
             _stepImpulse = PufoMath.ImpulseToReach(SpringPresets.Create(SpringPreset.JellyBody), StepDepth);
 
             _built = true;
+            SnapTailRest();
             _tuftPos.Snap(transform.InverseTransformPoint(_body.TransformPoint(new Vector3(0f, TuftAnchorY, 0f))));
             Apply(0f, true);
         }
