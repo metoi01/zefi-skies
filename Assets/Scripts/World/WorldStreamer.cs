@@ -190,6 +190,7 @@ namespace Bendrunner.World
         private int _chunkIndex;
         private int _forcedChunkInZone;
         private int _coinLane = 1;
+        private int _prevCoinEntry = -1; // onceki parcanin CoinPath giris seridi (Entry icin -1)
         private readonly List<CoinSpot> _coinSpots = new List<CoinSpot>(64);
         private int _nextObstacleId = 1;
         private bool _resetPending;
@@ -328,6 +329,7 @@ namespace Bendrunner.World
             _chunkIndex = 0;
             _forcedChunkInZone = 0;
             _coinLane = 1;
+            _prevCoinEntry = -1;
             float pz = Player != null ? Mathf.Floor(Player.position.z) : 0f;
             _lastPlayerZ = Player != null ? Player.position.z : 0f;
             _nextZ = pz - EntryBehind;
@@ -495,7 +497,8 @@ namespace Bendrunner.World
         }
 
         // Coin koreografisi: giris parcasinda el yapimi dekor, digerlerinde CoinPath (onceki parcanin son coin seridinden;
-        // bolge kosu mesafesinden). Liste yeniden kullanilir (parca basina ayirma yok).
+        // bolge kosu mesafesinden). Liste yeniden kullanilir (parca basina ayirma yok); Build onu temizlemeden once onceki
+        // parcanin coin'leri olarak okur (iz sinirda havadaysa inis bu parcaya tasinir).
         private void SpawnCoins(ActiveChunk chunk, float speed)
         {
             Transform root = chunk.Root.transform;
@@ -503,10 +506,23 @@ namespace Bendrunner.World
             {
                 ChunkDecor decor = ChunkLibrary.GetDecor(chunk.Meta.Id);
                 for (int i = 0; i < decor.Coins.Count; i++) PlaceCoin(chunk, root, decor.Coins[i]);
+                _coinSpots.Clear();
                 return;
             }
             int zone = ForceZone > 0 ? ForceZone : ZoneRules.ZoneAt(chunk.StartZ - _originZ);
-            CoinPath.Build(chunk.Meta, _coinLane, speed, unchecked(Seed * 486187739 + _chunkIndex), zone, _coinSpots);
+            CoinPath.Build(chunk.Meta, _coinLane, speed, unchecked(Seed * 486187739 + _chunkIndex), zone, _coinSpots, _prev, _coinSpots, _prevCoinEntry);
+            _prevCoinEntry = _coinLane;
+            // Onceki parcanin son grubu bu parcayla tek yolla alinmiyorsa (CoinPath dogrulamasi) o coin'ler kaldirilir.
+            if (!float.IsNaN(CoinPath.PrevTailCutZ) && _active.Count > 0)
+            {
+                List<GameObject> prevCoins = _active[_active.Count - 1].Coins;
+                for (int i = prevCoins.Count - 1; i >= 0; i--)
+                {
+                    if (prevCoins[i].transform.localPosition.z < CoinPath.PrevTailCutZ - 1e-3f) continue;
+                    _coinPool.Return(prevCoins[i]);
+                    prevCoins.RemoveAt(i);
+                }
+            }
             for (int i = 0; i < _coinSpots.Count; i++) PlaceCoin(chunk, root, _coinSpots[i]);
             if (_coinSpots.Count > 0) _coinLane = _coinSpots[_coinSpots.Count - 1].Lane;
         }
