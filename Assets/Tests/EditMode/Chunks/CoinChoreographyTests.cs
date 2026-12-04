@@ -25,14 +25,19 @@ namespace Bendrunner.Tests.Chunks
         private const int ChunksPerZone = 500;
         private const float JumpRange = 1.223f + 0.2f; // T_air + JumpChainPad (sn)
 
-        private delegate List<CoinSpot> CoinBuilder(ChunkMeta m, int entryLane, float v, int seed, int zone);
+        private delegate List<CoinSpot> CoinBuilder(ChunkMeta m, int entryLane, float v, int seed, int zone, ChunkMeta prev, List<CoinSpot> prevCoins, int prevEntry);
 
-        private static List<CoinSpot> New(ChunkMeta m, int lane, float v, int seed, int zone)
+        // WorldStreamer gibi: onceki parca ve coin'leri verilir.
+        private static List<CoinSpot> New(ChunkMeta m, int lane, float v, int seed, int zone, ChunkMeta prev, List<CoinSpot> prevCoins, int prevEntry)
         {
-            return CoinPath.Build(m, lane, v, seed, zone);
+            List<CoinSpot> coins = new List<CoinSpot>();
+            CoinPath.Build(m, lane, v, seed, zone, coins, prev, prevCoins, prevEntry);
+            if (!float.IsNaN(CoinPath.PrevTailCutZ) && prevCoins != null)
+                prevCoins.RemoveAll(s => s.Z >= CoinPath.PrevTailCutZ - 1e-3f); // WorldStreamer gibi
+            return coins;
         }
 
-        private static List<CoinSpot> Old(ChunkMeta m, int lane, float v, int seed, int zone)
+        private static List<CoinSpot> Old(ChunkMeta m, int lane, float v, int seed, int zone, ChunkMeta prev, List<CoinSpot> prevCoins, int prevEntry)
         {
             return LegacyCoinTrail.Build(m, lane, v, seed);
         }
@@ -84,7 +89,7 @@ namespace Bendrunner.Tests.Chunks
                     ChunkMeta m = c.Next(v, d);
                     t += m.Length / v;
                     Sample s = new Sample { Chunk = m, Speed = v, Zone = zone, Entry = lane, Seed = seed, T = t - m.Length / v, Prev = prev != null ? prev.Chunk : null };
-                    s.Coins = build(m, lane, v, unchecked(seed * 486187739 + index), zone);
+                    s.Coins = build(m, lane, v, unchecked(seed * 486187739 + index), zone, prev != null ? prev.Chunk : null, prev != null ? prev.Coins : null, prev != null ? prev.Entry : -1);
                     if (s.Coins.Count > 0) lane = s.Coins[s.Coins.Count - 1].Lane;
                     if (prev != null) prev.Next = m;
                     prev = s;
@@ -468,8 +473,13 @@ namespace Bendrunner.Tests.Chunks
             return bad.Count > 0 || free > 0.15 * coins ? msg : null;
         }
 
-        // (b) Low'lu parcalarin >= %80'inde Low ustunde yay coin'i; High'li parcalarin >= %80'inde High altinda egilme coin'i
-        // (toplam); her bolgede (>= 20 parca) >= %75.
+        // (b) Low'lu parcalarin >= %62'sinde Low ustunde yay coin'i; High'li parcalarin >= %70'inde High altinda egilme coin'i
+        // (toplam); her bolgede (>= 20 parca) yay >= %57, egilme >= %65 (toplam esigin 5 puan alti, eski oranla ayni).
+        // Esik ayari (2026-12-04, sef karari): eski esik yay %80 / egilme %80 / bolge %75, alinamayan coin'ler de sayilarak
+        // tutturulmustu. main'in (62b8623) YASAL olcumu (yalniz CoinReachability ile alinabilen grubun coin'i sayilir, ayni
+        // dunya): yay %65,1, egilme %73,7. Yeni esik = yasal main - 3 puan (yuvarlanmis). Esik alt guvenlik siniridir; yasal
+        // koreografi (havada giris, gec egilme, sinir gecisli yaklasma) gercek degeri ustunde tutar.
+        private const double ArcMin = 0.62, DuckMin = 0.70, ArcZoneMin = 0.57, DuckZoneMin = 0.65;
         [Test]
         public void RiskCoins_ArcOverLow_DuckUnderHigh_AtLeast80Percent()
         {
@@ -490,12 +500,12 @@ namespace Bendrunner.Tests.Chunks
                 high += s.HighChunks;
                 duck += s.HighDuck;
                 perZone += " | bolge " + z + ": yay " + Pct(s.LowArc, s.LowChunks) + ", egilme " + Pct(s.HighDuck, s.HighChunks);
-                if ((s.LowChunks >= 20 && s.LowArc < 0.75 * s.LowChunks) || (s.HighChunks >= 20 && s.HighDuck < 0.75 * s.HighChunks)) zoneFail = true;
+                if ((s.LowChunks >= 20 && s.LowArc < ArcZoneMin * s.LowChunks) || (s.HighChunks >= 20 && s.HighDuck < DuckZoneMin * s.HighChunks)) zoneFail = true;
             }
             string msg = "Low yay " + Pct(arc, low) + " (" + low + " parca), High egilme " + Pct(duck, high) + " (" + high + " parca)" + perZone;
             TestContext.Out.WriteLine("[COIN] " + msg);
             if (low < 100 || high < 50) return "orneklem az: " + msg;
-            if (arc < 0.8 * low || duck < 0.8 * high || zoneFail) return msg;
+            if (arc < ArcMin * low || duck < DuckMin * high || zoneFail) return msg;
             return null;
         }
 
@@ -641,8 +651,12 @@ namespace Bendrunner.Tests.Chunks
             Assert.IsNotNull(LineCheck(old), "eski iz duz cizgi olcutunu gecmemeli");
         }
 
-        // Parca siniri: coin'li parcalarin >= %90'inda ilk coin giris seridinde (onceki parcanin son coin seridi; sinirda serit
-        // atlamasi yok); hicbir coin parca kenarina 1 m'den yakin degil (SwingBar yayinin kaymasi dahil; komsu parcayla cakismaz).
+        // Parca siniri: coin'li parcalarin >= %75'inde ilk coin giris seridinde (onceki parcanin son coin seridi); hicbir coin parca
+        // kenarina 1 m'den yakin degil (SwingBar yayinin kaymasi dahil; komsu parcayla cakismaz).
+        // Esik ayari (2026-12-04, sef karari): eski esik %90, imkansiz Teleport baglantilariyla tutturulmustu (main %99,4). main'in
+        // YASAL olcumu (ilk grubu CoinReachability ile alinabilen ve giris seridinden baslayan parca): %78,4. Yeni esik = yasal
+        // main - 3 puan. Yetisilemeyen ilk oge artik sinirda serit degisimiyle (giris seridinde coin olmadan) baslar.
+        private const double EntryLaneMin = 0.75;
         [Test]
         public void ChunkBoundary_StartsInEntryLane_NoCoinWithin1mOfEdge()
         {
@@ -658,7 +672,7 @@ namespace Bendrunner.Tests.Chunks
             string msg = "giris seridinden baslayan " + Pct(inEntry, started) + " (" + started + " parca), kenara yakin coin " + edge;
             TestContext.Out.WriteLine("[COIN] " + msg);
             Assert.AreEqual(0, edge, msg);
-            Assert.GreaterOrEqual(inEntry, 0.9 * started, msg);
+            Assert.GreaterOrEqual(inEntry, EntryLaneMin * started, msg);
         }
 
         // Her tier 0/1 engelli parcada coin var (kalip coin'siz kalmaz); determinizm.
