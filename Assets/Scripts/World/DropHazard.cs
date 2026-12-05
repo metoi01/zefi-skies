@@ -234,8 +234,8 @@ namespace Bendrunner.World
                     {
                         _material = new Material(sh) { name = "SkyShell" };
                         _material.SetColor("_BaseColor", Color.white);
-                        _material.SetColor("_ShadeMid", new Color(0.86f, 0.83f, 0.92f, 1f));
-                        _material.SetColor("_ShadeDark", new Color(0.66f, 0.62f, 0.78f, 1f));
+                        _material.SetColor("_ShadeMid", WorldShade.Mid);
+                        _material.SetColor("_ShadeDark", WorldShade.Dark);
                         _material.SetFloat("_DitherAmount", 0.5f);
                         _material.SetFloat("_UseVertexColor", 1f);
                         _material.SetFloat("_ShellWidth", 1f);

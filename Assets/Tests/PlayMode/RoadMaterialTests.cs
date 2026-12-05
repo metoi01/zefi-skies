@@ -47,13 +47,14 @@ namespace Bendrunner.Tests.RoadCapture
             yield return UnloadAll();
         }
 
-        // Eski Plain: PixelToon, kontur genisligi 0 (WorldMaterials'in onceki Create(name, 0) ayari).
+        // Eski Plain: PixelToon, kontur genisligi 0 (WorldMaterials'in onceki Create(name, 0) ayari). Golge bantlari guncel
+        // WorldShade degerleri (karsilastirmada Plain'in o anki bantlari kopyalanir): test shader pasini (1 pas / 2 pas) karsilastirir.
         private static Material CreateLegacyPlain()
         {
             Material m = new Material(Shader.Find("Bendrunner/PixelToon")) { name = "LegacyPlain" };
             m.SetColor("_BaseColor", Color.white);
-            m.SetColor("_ShadeMid", new Color(0.86f, 0.83f, 0.92f, 1f));
-            m.SetColor("_ShadeDark", new Color(0.66f, 0.62f, 0.78f, 1f));
+            m.SetColor("_ShadeMid", WorldShade.Mid);
+            m.SetColor("_ShadeDark", WorldShade.Dark);
             m.SetColor("_OutlineColor", Palette.Ink);
             m.SetFloat("_OutlineWidth", 0f);
             m.SetFloat("_DitherAmount", 0.5f);
@@ -128,6 +129,8 @@ namespace Bendrunner.Tests.RoadCapture
                     // (1) ayni kare, iki malzeme: kose rengi, golge bantlari ve dither ayni olmali. Renkli yol tonu (RoadTint, yalniz
                     // Plain'de; yol-renkli) bu karsilastirmada kapali: olculen sey OUTLINE pasinin yoklugu; ton ayri testli.
                     Bendrunner.Theme.RoadTint.Disable();
+                    _legacy.SetColor("_ShadeMid", plain.GetColor("_ShadeMid")); // gecede ThemeDirector serin golge yazar: ayni bantlar
+                    _legacy.SetColor("_ShadeDark", plain.GetColor("_ShadeDark"));
                     Swap(_legacy, plain, _legacy);
                     Color32[] before = Render(w.Pixel);
                     Swap(plain, plain, _legacy);

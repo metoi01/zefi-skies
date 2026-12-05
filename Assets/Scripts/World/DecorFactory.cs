@@ -154,8 +154,8 @@ namespace Bendrunner.World
                     {
                         _worldDecor = new Material(plain) { name = "WorldDecor" };
                         _worldDecor.SetColor("_BaseColor", Color.white);
-                        _worldDecor.SetColor("_ShadeMid", new Color(0.86f, 0.83f, 0.92f, 1f));
-                        _worldDecor.SetColor("_ShadeDark", new Color(0.66f, 0.62f, 0.78f, 1f));
+                        _worldDecor.SetColor("_ShadeMid", WorldShade.Mid);
+                        _worldDecor.SetColor("_ShadeDark", WorldShade.Dark);
                         _worldDecor.SetFloat("_DitherAmount", 0.5f);
                         _worldDecor.SetFloat("_UseVertexColor", 1f);
                     }

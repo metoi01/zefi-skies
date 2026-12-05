@@ -1,4 +1,5 @@
 using Bendrunner.Core.Visual;
+using Bendrunner.Theme;
 using UnityEngine;
 
 namespace Bendrunner.World
@@ -46,9 +47,9 @@ namespace Bendrunner.World
             {
                 m = new Material(toon);
                 m.SetColor("_BaseColor", Color.white);
-                // Kose rengiyle carpilan golge bantlari (soluk lavanta tonlu).
-                m.SetColor("_ShadeMid", new Color(0.86f, 0.83f, 0.92f, 1f));
-                m.SetColor("_ShadeDark", new Color(0.66f, 0.62f, 0.78f, 1f));
+                // Kose rengiyle carpilan golge bantlari (sicak ton; gecede ThemeDirector serin varyanti yazar).
+                m.SetColor("_ShadeMid", WorldShade.Mid);
+                m.SetColor("_ShadeDark", WorldShade.Dark);
                 if (m.HasProperty("_OutlineColor")) m.SetColor("_OutlineColor", Palette.Ink);
                 if (m.HasProperty("_OutlineWidth")) m.SetFloat("_OutlineWidth", outlineWidth);
                 m.SetFloat("_DitherAmount", 0.5f);

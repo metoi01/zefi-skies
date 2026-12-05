@@ -1,3 +1,4 @@
+using Bendrunner.Theme;
 using Bendrunner.World;
 using NUnit.Framework;
 using UnityEngine;
@@ -27,6 +28,26 @@ namespace Bendrunner.Tests.World
             Assert.AreEqual("Bendrunner/PixelToon", m.shader.name);
             Assert.AreEqual(2, m.passCount, "TOON + OUTLINE");
             Assert.AreEqual(1f, m.GetFloat("_OutlineWidth"));
+        }
+
+        [Test]
+        public void WorldMaterials_CarryTheWarmShadeBands()
+        {
+            foreach (Material m in new[] { WorldMaterials.Outlined, WorldMaterials.Plain })
+            {
+                Assert.AreEqual(WorldShade.Mid, m.GetColor("_ShadeMid"), m.name + " orta golge");
+                Assert.AreEqual(WorldShade.Dark, m.GetColor("_ShadeDark"), m.name + " koyu golge");
+            }
+        }
+
+        [Test]
+        public void DecorAndShellMaterials_CarryTheWarmShadeBands()
+        {
+            foreach (Material m in new[] { DecorFactory.WorldDecorMaterial, OutlineShell.Material })
+            {
+                Assert.AreEqual(WorldShade.Mid, m.GetColor("_ShadeMid"), m.name + " orta golge");
+                Assert.AreEqual(WorldShade.Dark, m.GetColor("_ShadeDark"), m.name + " koyu golge");
+            }
         }
     }
 }

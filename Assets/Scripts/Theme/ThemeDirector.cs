@@ -148,6 +148,15 @@ namespace Bendrunner.Theme
             Apply();
         }
 
+        // Paylasilan dunya malzemelerinin golge renkleri: gece serin, digerinde sicak (yalniz renk degeri; malzeme/draw call ayni).
+        private static void ApplyShade(float night01)
+        {
+            WorldShade.Apply(WorldMaterials.Outlined, night01);
+            WorldShade.Apply(WorldMaterials.Plain, night01);
+            WorldShade.Apply(DecorFactory.WorldDecorMaterial, night01);
+            WorldShade.Apply(OutlineShell.Material, night01);
+        }
+
         private void Apply()
         {
             int steps = ThemeTuning.BlendSteps;
@@ -163,7 +172,11 @@ namespace Bendrunner.Theme
 
             if (Sky != null) Sky.SetThemeColors(c.SkyTop, c.SkyMid, c.Horizon);
             if (Clouds != null) Clouds.SetThemeTones(c.CloudLight, c.CloudBase, c.CloudMid, c.CloudShade);
-            if (World != null) World.ApplyTheme(c); // yol profilleri tam tema ister (CloudShade dahil)
+            if (World != null)
+            {
+                World.ApplyTheme(c); // yol profilleri tam tema ister (CloudShade dahil)
+                ApplyShade(WorldShade.Night01(k, blend));
+            }
         }
     }
 }
