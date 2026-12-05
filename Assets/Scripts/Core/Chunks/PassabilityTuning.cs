@@ -63,8 +63,12 @@ namespace Bendrunner.Core.Chunks
         /// <summary>Yercekimi (m/sn^2).</summary>
         public const float Gravity = 9.81f;
 
-        /// <summary>Ziplama baslangic hizi (m/sn): tepe 1,83 m, havada T_air = 2 x JumpV0 / g = 1,223 sn.</summary>
-        public const float JumpV0 = 6f;
+        /// <summary>
+        /// Ziplama baslangic hizi (m/sn): tepe 1,49 m, havada T_air = 2 x JumpV0 / g = 1,101 sn (12 m/sn'de ~13,2 m,
+        /// 26 m/sn'de ~28,6 m). 6 -> 5,4: engeller tek uzun ziplamayla fazla kolay geciliyordu. Alt sinir 5,245: v_lo'da
+        /// GapMaxMeters'lik bosluk ziplanmali. Oyuncu tarafi PlayerTuning.BaseJumpForce bu sabite baglidir.
+        /// </summary>
+        public const float JumpV0 = 5.4f;
 
         /// <summary>Tepki payi (sn): kaliplar arasi bosluk >= v x ReactSeconds; d_trig ve slalom kurallarinda.</summary>
         public const float ReactSeconds = 0.45f;
@@ -78,19 +82,22 @@ namespace Bendrunner.Core.Chunks
         /// <summary>Kosu taban hizi (m/sn): v_lo = StumbleSpeedFactor x BaseRunSpeed.</summary>
         public const float BaseRunSpeed = 12f;
 
-        /// <summary>Kosu tavan hizi (m/sn): v_hi = MaxRunSpeed x BoostFactor.</summary>
-        public const float MaxRunSpeed = 24f;
+        /// <summary>
+        /// Kosu tavan hizi (m/sn): v_hi = MaxRunSpeed x BoostFactor. Oyunun hiz tavani (PlayerTuning.MaxSpeedCap 26) ve
+        /// payi kapsar; parcalar bu hiza dek dogrulanir. 28 olamaz: B5_SlalomSprint 57 m'lik parcaya sigmaz.
+        /// </summary>
+        public const float MaxRunSpeed = 27f;
 
         /// <summary>En dusuk tasarim hizi v_lo = 0,65 x 12 = 7,8 m/sn.</summary>
         public const float VLo = StumbleSpeedFactor * BaseRunSpeed;
 
-        /// <summary>En yuksek tasarim hizi v_hi = 24 x 1,3 = 31,2 m/sn.</summary>
+        /// <summary>En yuksek tasarim hizi v_hi = 27 x 1,3 = 35,1 m/sn.</summary>
         public const float VHi = MaxRunSpeed * BoostFactor;
 
         /// <summary>Gap uzunlugu alt siniri (m), tier 1.</summary>
         public const float GapMinMeters = 4f;
 
-        /// <summary>Gap uzunlugu ust siniri (m), tier 2: v_lo'da G + 1 + 0,3 v &lt;= v T_air -&gt; G &lt;= 6,2.</summary>
+        /// <summary>Gap uzunlugu ust siniri (m), tier 2: v_lo'da G + 1 + 0,3 v &lt;= v T_air -&gt; G &lt;= 5,25.</summary>
         public const float GapMaxMeters = 5f;
 
         /// <summary>Gap kuralinda kalkis payi (m): G + GapTakeoffMeters + GapReactSeconds x v &lt;= v x T_air.</summary>
@@ -112,8 +119,12 @@ namespace Bendrunner.Core.Chunks
         /// <summary>Ziplama ritmi kaliplarinda ilk satirin z'si (m, parca basina gore).</summary>
         public const float RhythmStartMeters = 6f;
 
-        /// <summary>Ziplama ritmi: satir z = RhythmStartMeters + Z (sn) x (vMax + RhythmSpeedPad); pay kural esiginin ustunde tutar.</summary>
-        public const float RhythmSpeedPad = 0.5f;
+        /// <summary>
+        /// Ziplama ritmi: satir z = RhythmStartMeters + Z (sn) x (vMax + RhythmSpeedPad); pay kural esiginin ustunde tutar.
+        /// Pay x (T_air + JumpChainPad) Low derinligini (0,7 m) asmali: 0,5 x 1,423 = 0,71 idi; T_air 1,101 ile 0,5 x 1,301 =
+        /// 0,65 &lt; 0,7 olur ve ritim kalibi vMax'ta zincir kuralini kaybeder. 0,6 x 1,301 = 0,78.
+        /// </summary>
+        public const float RhythmSpeedPad = 0.6f;
 
         /// <summary>Ziplama ritmiyle ilk karsilasma (bolge &lt;= RhythmEarlyMaxZone): ardisik ziplamalar arasina ek pay (sn).</summary>
         public const float RhythmEarlyExtraSeconds = 0.15f;
@@ -214,7 +225,7 @@ namespace Bendrunner.Core.Chunks
             return 2f * v0 / Gravity;
         }
 
-        /// <summary>Normal ziplamada havada kalma (1,223 sn).</summary>
+        /// <summary>Normal ziplamada havada kalma (1,101 sn).</summary>
         public static float JumpAirTime { get { return AirTime(JumpV0); } }
     }
 }

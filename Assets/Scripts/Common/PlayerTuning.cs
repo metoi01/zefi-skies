@@ -52,7 +52,8 @@ public static class PlayerTuning
     public const float SlideDiveAccel = 120f;
 
     // --- Ziplama ve zemin ---
-    public const float BaseJumpForce = 6f;
+    /// <summary>Normal ziplama hizi (m/sn); TEK KAYNAK kural sabiti PassabilityTuning.JumpV0 (tepe 1,49 m, havada 1,101 sn).</summary>
+    public const float BaseJumpForce = Bendrunner.Core.Chunks.PassabilityTuning.JumpV0;
     /// <summary>Eski "MIN_HEIGHT" hilesi: oyuncu transform.y'si bunun altina inmez (zemin seviyesi).</summary>
     public const float GroundY = 1f;
     public const float GroundedStickVelocity = -2f;
@@ -62,14 +63,25 @@ public static class PlayerTuning
     // --- Hiz egrisi (Core/Chunks/DifficultyCurve) ---
     /// <summary>Baslangic hizi (m/sn). 10 -> 12: ilk dakika 10 -> 12,8 olculdu, "uyusuk"; 12 daha canli baslar.</summary>
     public const float MinSpeed = 12f;
-    /// <summary>Hiz tavani (m/sn). Sahnedeki PlayerController.maxSpeed (500) kullanilmaz.</summary>
-    public const float MaxSpeedCap = 24f;
     /// <summary>
-    /// Tavana ulasma suresi (sn); yumusak (smoothstep). TEK KAYNAK: PlayerController ve WorldStreamer
-    /// (SceneBuilder RampSeconds/MinSpeed/MaxSpeed'i buradan yazar) ayni egriyi kullanir.
-    /// 180 -> 210: orta oyun uzar; tavan 24'te kalir (zemin parcalari 24 m/sn'ye kadar gecilebilir test edildi).
+    /// Hiz tavani (m/sn). Sahnedeki PlayerController.maxSpeed (500) kullanilmaz. 24 -> 26: gec oyunda hizlanma
+    /// surer; parcalar PassabilityTuning.MaxRunSpeed (27) hizina dek dogrulanir.
     /// </summary>
-    public const float RampSeconds = 210f;
+    public const float MaxSpeedCap = 26f;
+    /// <summary>
+    /// Tavana ulasma suresi (sn). TEK KAYNAK: PlayerController ve WorldStreamer (SceneBuilder RampSeconds/MinSpeed/
+    /// MaxSpeed'i buradan yazar) ayni egriyi kullanir. 210 -> 180 ve ease-out hiz: eski smoothstep ilk dakikada
+    /// yalniz 12 -> 14,4 m/sn idi; simdi 30 sn 15,2, 60 sn 18,1, 90 sn 20,7, 120 sn 23,0, 180 sn 26.
+    /// </summary>
+    public const float RampSeconds = 180f;
+    /// <summary>Hiz egrisi ussu: hiz kesri = 1 - (1 - t / RampSeconds)^bu. Zorluk (tier karisimi) smoothstep kalir.</summary>
+    public const float SpeedEaseOutPower = 1.4f;
+
+    /// <summary>Oyunun hiz egrisi (oyuncu, testler ve botlar ayni egriyi kurar).</summary>
+    public static Bendrunner.Core.Chunks.DifficultyCurve NewSpeedCurve()
+    {
+        return new Bendrunner.Core.Chunks.DifficultyCurve(MinSpeed, MaxSpeedCap, RampSeconds, SpeedEaseOutPower);
+    }
 
     // --- Puf suzulme (ziplamanin dususunde tus/parmak basili: yavas dusus) ---
     /// <summary>Suzulurken dikey hiz en cok bu kadar asagi (m/sn).</summary>

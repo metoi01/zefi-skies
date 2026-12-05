@@ -370,14 +370,15 @@ namespace Bendrunner.Tests.Chunks
         }
 
         // Altin dizi: main (7fcf8f7, vagonsuz cekirdek) ayni yoklamayla 20 tohum x 6 bolge = 3472 parca, FNV-1a karmasi
-        // 4947597306653334944 uretti. WagonsEnabled false (varsayilan ve acik
-        // atama) iken bu dal birebir ayni dunyayi uretmeli.
+        // 4947597306653334944 uretti. Ziplama (JumpV0 6 -> 5,4) ve kanit tavani (MaxRunSpeed 24 -> 27) gecilebilirligi
+        // degistirdiginden altin yeniden alindi: 3479 parca, 18132674921268440501. WagonsEnabled false (varsayilan ve acik
+        // atama) iken ayni dunyayi uretmeli.
         // Kirilma: bayrak kapaliyken rastgele dizi, kalip havuzu sirasi ya da gecilebilirlik eski parcalarda degisirse.
         [Test]
         public void Composer_WagonsDisabled_MatchesMainGolden()
         {
-            Assert.AreEqual("3472:4947597306653334944", GoldenProbe(null));
-            Assert.AreEqual("3472:4947597306653334944", GoldenProbe(false));
+            Assert.AreEqual("3479:18132674921268440501", GoldenProbe(null));
+            Assert.AreEqual("3479:18132674921268440501", GoldenProbe(false));
         }
 
         private static string GoldenProbe(bool? wagons)

@@ -167,7 +167,7 @@ namespace Bendrunner.Tests.Variety
             float corridorEnd = 6f + PlayerTuning.BoostFactor * v * PassabilityTuning.BoostCorridorSeconds;
             var mul = new List<float>();
             var ratio = new List<float>();
-            var curve = new DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds);
+            var curve = PlayerTuning.NewSpeedCurve();
             var zs = new List<float>();
             float heldMeters = 0f, lastZ = 0f;
             for (int f = 0; f < 360; f++)

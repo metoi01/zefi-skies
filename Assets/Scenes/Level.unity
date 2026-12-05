@@ -756,7 +756,7 @@ MonoBehaviour:
   Viewer: {fileID: 439199761}
   World: {fileID: 0}
   Biome: {fileID: 0}
-  MaxSpeed: 24
+  MaxSpeed: 26
   Seed: 20261129
   AutoTick: 1
 --- !u!114 &1973942323
@@ -840,8 +840,8 @@ MonoBehaviour:
   BehindKeep: 12
   EntryBehind: 8
   MinSpeed: 12
-  MaxSpeed: 24
-  RampSeconds: 210
+  MaxSpeed: 26
+  RampSeconds: 180
   PowerUpsEnabled: 1
   BonusEvents: 0
   WagonsEnabled: 0

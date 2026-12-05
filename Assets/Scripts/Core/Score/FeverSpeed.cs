@@ -4,13 +4,13 @@ using Bendrunner.Core.Chunks;
 namespace Bendrunner.Core.Score
 {
     /// <summary>
-    /// Fever hiz sinirlari (saf C#). Gecilebilirlik kaniti (PassabilityRules) hizlari v_lo..min(1,3 v, 31,2) araliginda
+    /// Fever hiz sinirlari (saf C#). Gecilebilirlik kaniti (PassabilityRules) hizlari v_lo..min(1,3 v, 35,1) araliginda
     /// yapar: Fever artisi bu sinirin USTUNE cikamaz. v_taban = egri (tasarim) hizi; BoostPad zaten 1,3 x verirse Fever
     /// o anda ek hiz vermez. Var olan hizi (BoostPad, test SpeedFactor) hic azaltmaz.
     /// </summary>
     public static class FeverSpeed
     {
-        /// <summary>Fever'li hizin ust siniri: min(BoostFactor x v_taban, VHi) = min(1,3 v, 31,2).</summary>
+        /// <summary>Fever'li hizin ust siniri: min(BoostFactor x v_taban, VHi) = min(1,3 v, 35,1).</summary>
         public static float Cap(float designSpeed)
         {
             return Math.Min(PassabilityTuning.BoostFactor * designSpeed, PassabilityTuning.VHi);

@@ -8,7 +8,7 @@ namespace Bendrunner.Tests.Chunks
 {
     /// <summary>
     /// Coin koreografisi olcumleri (uretimden bagimsiz, geometriyle; esikler literal). Dunya: oyundaki gibi hiz egrisi
-    /// (12 -&gt; 24 m/sn, 210 sn), vagonlar acik, bonus olaylari kapali; bolge 1-5 her biri 500 parca (tohumlu kosular).
+    /// (PlayerTuning.NewSpeedCurve: 12 -&gt; 26 m/sn, 180 sn), vagonlar acik, bonus olaylari kapali; bolge 1-5 her biri 500 parca (tohumlu kosular).
     /// Tanimlar:
     ///  - Bedava coin: coin'in z +- 3 m'sinde baska seritte engel var; coin'i bekleyen (eylemsiz) oyuncunun alacagi seritte
     ///    (|coin x - serit x| &lt; 1 m, yerde: y &lt;= 2,5) [z - 8, z + 3] araliginda hic engel yok (oncesinde eylem gerekmedi).
@@ -23,7 +23,7 @@ namespace Bendrunner.Tests.Chunks
     {
         private const int Zones = 5;
         private const int ChunksPerZone = 500;
-        private const float JumpRange = 1.223f + 0.2f; // T_air + JumpChainPad (sn)
+        private static readonly float JumpRange = PassabilityTuning.JumpAirTime + PassabilityTuning.JumpChainPad; // T_air + JumpChainPad (sn)
 
         private delegate List<CoinSpot> CoinBuilder(ChunkMeta m, int entryLane, float v, int seed, int zone, ChunkMeta prev, List<CoinSpot> prevCoins, int prevEntry);
 
@@ -71,7 +71,7 @@ namespace Bendrunner.Tests.Chunks
         {
             World w = new World();
             for (int z = 1; z <= Zones; z++) w.ByZone[z] = new List<Sample>();
-            DifficultyCurve curve = new DifficultyCurve(12f, 24f, 210f);
+            DifficultyCurve curve = PlayerTuning.NewSpeedCurve(); // oyunun egrisi (sabit 12/24/210 eskidi)
             for (int seed = 1; seed < 200; seed++)
             {
                 bool done = true;
@@ -157,7 +157,7 @@ namespace Bendrunner.Tests.Chunks
         private static bool IsArcOver(CoinSpot c, ChunkObstacle o, float v)
         {
             float center = 0.5f * (o.ZStart + o.ZEnd);
-            return Math.Abs(c.X - LaneX(o.Lane)) < 1f && Math.Abs(c.Z - center) <= 0.5f * v * 1.223f + 0.01f && c.Y > 1.5f;
+            return Math.Abs(c.X - LaneX(o.Lane)) < 1f && Math.Abs(c.Z - center) <= 0.5f * v * PassabilityTuning.JumpAirTime + 0.01f && c.Y > 1.5f;
         }
 
         private static bool IsDuckUnder(CoinSpot c, ChunkObstacle o)
@@ -556,7 +556,7 @@ namespace Bendrunner.Tests.Chunks
             Assert.That(ratio, Is.InRange(0.8, 1.2), sb.ToString());
         }
 
-        // (d) Ziplama ritmi: R_DoubleHop'ta iki Low satiri ortalari arasi / v her kosu hizinda [1,42; 2,0] sn (ziplama menzili
+        // (d) Ziplama ritmi: R_DoubleHop'ta iki Low satiri ortalari arasi / v her kosu hizinda [T_air + 0,2; 2,0] sn (ziplama menzili
         // v (T_air + 0,2) ile 1,3 v kanit hizinin menzili + pay arasi); R_HopDuck'ta Low ortasindan High basina
         // [0,5 T_air + 0,8; 2,0] sn. Kalip her hizda en az bir kez uretilir (kanitli).
         [Test]
@@ -591,15 +591,15 @@ namespace Bendrunner.Tests.Chunks
                         {
                             float sec = (low2 - low) / v;
                             // Bolge 2: ilk karsilasma, satir arasi +0,15 sn pay (ust sinir 2,2).
-                            if (zone == 2) Assert.That(sec, Is.InRange(1.42f + 0.15f, 2.2f), m.PatternId + " @" + v + " bolge 2");
-                            else Assert.That(sec, Is.InRange(1.42f, 2.0f), m.PatternId + " @" + v);
+                            if (zone == 2) Assert.That(sec, Is.InRange(JumpRange - 0.005f + 0.15f, 2.2f), m.PatternId + " @" + v + " bolge 2");
+                            else Assert.That(sec, Is.InRange(JumpRange - 0.005f, 2.0f), m.PatternId + " @" + v);
                             hops++;
                             if (hops == 1) sb.AppendFormat(" | v {0}: cift ziplama {1:0.00} sn", v, sec);
                         }
                         else
                         {
                             float sec = (high - low) / v;
-                            Assert.That(sec, Is.InRange(0.5f * 1.223f + 0.8f - 0.01f, 2.2f), m.PatternId + " @" + v);
+                            Assert.That(sec, Is.InRange(0.5f * PassabilityTuning.JumpAirTime + PassabilityTuning.RhythmReactSeconds - 0.01f, 2.2f), m.PatternId + " @" + v);
                             ducks++;
                             if (ducks == 1) sb.AppendFormat(", ziplama-egilme {0:0.00} sn", sec);
                         }

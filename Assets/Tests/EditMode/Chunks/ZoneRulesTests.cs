@@ -342,7 +342,7 @@ namespace Bendrunner.Tests.Chunks
         public void BonusShare_Ramp12To24_AtMost20PercentPerZone()
         {
             const int zones = 7, seeds = 400;
-            DifficultyCurve curve = new DifficultyCurve(PassabilityTuning.BaseRunSpeed, PassabilityTuning.MaxRunSpeed, 210f);
+            DifficultyCurve curve = PlayerTuning.NewSpeedCurve();
             double[] bonusSum = new double[zones + 1], setSum = new double[zones + 1];
             double[] maxBonus = new double[zones + 1], maxSet = new double[zones + 1], maxBoth = new double[zones + 1];
             for (int seed = 0; seed < seeds; seed++)

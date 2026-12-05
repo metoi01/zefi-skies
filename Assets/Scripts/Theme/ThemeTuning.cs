@@ -25,10 +25,8 @@ namespace Bendrunner.Theme
         public const float MilestoneEpsilon = 1e-4f;
 
         // ---- Hiz hissi ONERISI (yapimci karari) ----
-        // Su an: 10 -> 24 m/sn, 180 sn smoothstep (DifficultyCurve). Smoothstep ilk ve son 30 sn'de neredeyse
-        // duz: oyuncu ilk dakikada hizlanmayi pek hissetmez, sonra 3. dakikada tavana yapisir.
-        // Oneri: rampa 210 sn (aralik 150-240), tavan 26 m/sn (aralik 24-28). Daha uzun rampa orta oyunu
-        // uzatir, hafif yuksek tavan gec oyunda "hala hizlaniyor" hissi verir. Hissi kilometre taslari
+        // Bu iki sabit kodda kullanilmaz (gecmis oneri). Oyundaki egri PlayerTuning'de: 12 -> 26 m/sn, 180 sn,
+        // ease-out hiz (us 1,4; ilk dakikada 12 -> 18,1); zorluk smoothstep. Hissi kilometre taslari
         // (25/50/75/100) ve 600 m'de bir tema degisimi tasir: her ~40-60 sn yeni bir sey olur.
         public const float SuggestedRampSeconds = 210f;
         public const float SuggestedMaxSpeed = 26f;

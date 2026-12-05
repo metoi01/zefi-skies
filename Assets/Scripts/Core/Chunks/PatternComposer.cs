@@ -101,7 +101,7 @@ namespace Bendrunner.Core.Chunks
 
         /// <summary>
         /// Kanit hizlari (tekrarsiz, artan): v_lo, v ve oyunda olusabilen en yuksek hiz. BoostPad yalniz v &lt;= 20'de
-        /// hiz verir: v &lt;= BoostMaxSpeed ise min(1,3 v, v_hi), degilse kosu tavani MaxRunSpeed (24).
+        /// hiz verir: v &lt;= BoostMaxSpeed ise min(1,3 v, v_hi), degilse kosu tavani MaxRunSpeed (27).
         /// </summary>
         public static float[] ProofSpeeds(float speed)
         {

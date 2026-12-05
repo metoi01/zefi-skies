@@ -251,19 +251,19 @@ namespace Bendrunner.Tests.Score
             Assert.AreEqual(0.20f, ScoreTuning.FeverSpeedBoostFor(3), 1e-6f);
         }
 
-        // KIRILIR: hiz siniri kaldirilirsa (BoostPad 1,3 x ustune Fever eklenir ya da 31,2 asilir) ya da var olan hiz
+        // KIRILIR: hiz siniri kaldirilirsa (BoostPad 1,3 x ustune Fever eklenir ya da v_hi 35,1 asilir) ya da var olan hiz
         // azaltilirsa.
         [Test]
         public void FeverSpeed_NeverExceedsPassabilityCap()
         {
             Assert.AreEqual(PassabilityTuning.VHi, FeverSpeed.Cap(30f), 1e-4f);
             Assert.AreEqual(1.3f * 12f, FeverSpeed.Cap(12f), 1e-4f);
-            // L3 tam hizda: 24 x 1,2 = 28,8 < 31,2
+            // L3: 24 x 1,2 = 28,8 < 35,1
             Assert.AreEqual(28.8f, FeverSpeed.Apply(24f, 24f, 0.2f), 1e-3f);
             // BoostPad zaten 1,3 x: Fever ek hiz vermez
             Assert.AreEqual(1.3f * 20f, FeverSpeed.Apply(1.3f * 20f, 20f, 0.2f), 1e-3f);
-            // Tasarim hizi 25: 1,3 x 25 = 32,5 > 31,2 -> 31,2
-            Assert.AreEqual(PassabilityTuning.VHi, FeverSpeed.Apply(25f, 25f, 0.3f), 1e-3f);
+            // Hiz 28 (MaxRunSpeed 27 ustu): 1,3 x 28 = 36,4 > v_hi 35,1 -> 35,1 (eski: 25 ile 32,5 > 31,2)
+            Assert.AreEqual(PassabilityTuning.VHi, FeverSpeed.Apply(28f, 28f, 0.3f), 1e-3f);
             // Var olan hiz sinirin ustundeyse azaltilmaz
             Assert.AreEqual(40f, FeverSpeed.Apply(40f, 24f, 0.2f), 1e-4f);
             // Fever yokken degismez

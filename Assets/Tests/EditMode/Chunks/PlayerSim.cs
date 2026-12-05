@@ -8,7 +8,7 @@ namespace Bendrunner.Tests.Chunks
     /// Kural kodundan BAGIMSIZ kucuk oyuncu benzetimi (PassabilityRules/PassabilityTuning kullanmaz; sabitler
     /// PlayerTuning ve WorldLayout degerleri). Sabit hizla kosan oyuncu icin dar arama: her 0,05 sn'de bir karar
     /// {bekle, zipla, egil, sola, saga}; en az bir yol hayatta kalirsa true.
-    /// Model: ziplama v0 6, g 9,81; suzulme (dususte yercekimi x0,25, en cok 2,5 m/sn dusus, en cok 0,8 sn) yalniz
+    /// Model: ziplama v0 PlayerTuning.BaseJumpForce (5,4), g 9,81; suzulme (dususte yercekimi x0,25, en cok 2,5 m/sn dusus, en cok 0,8 sn) yalniz
     /// firlatma sonrasi en kotu durum olarak (launchGlide); normal ziplamada suzulmeye guvenilmez (insan payi);
     /// serit yayi m 0,45 k 156 c 13,78, iki serit komutu arasi >= 0,35 sn; egilme 0,7 sn (ustte tavan varsa surer);
     /// havada egilme = dalis (PlayerTuning.SlideDiveAccel 120, SlideDiveSpeed 18: asagi cekilir, inince egilir);
@@ -32,7 +32,7 @@ namespace Bendrunner.Tests.Chunks
         private const float Dt = 1f / 60f;
         private const int StepsPerDecision = 3;
         private const float G = 9.81f;
-        private const float JumpV0 = 6f;            // PlayerTuning.BaseJumpForce
+        internal const float JumpV0 = PlayerTuning.BaseJumpForce; // oyuncuyla ayni (5,4); SpeedCurveTests esitligi denetler
         private const float SpringV0 = 8.86f;       // belge: tepe 4,0 m
         private const float RampV0 = 7.67f;         // belge: tepe 3,0 m
         private const float GlideGravityScale = 0.25f, GlideMaxFall = 2.5f, GlideMaxSeconds = 0.8f;

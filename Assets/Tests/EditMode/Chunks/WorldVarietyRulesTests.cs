@@ -86,7 +86,7 @@ namespace Bendrunner.Tests.Chunks
         public void Tuning_MatchesDesignDoc()
         {
             Assert.AreEqual(9.81f, PassabilityTuning.Gravity);
-            Assert.AreEqual(6f, PassabilityTuning.JumpV0);
+            Assert.AreEqual(5.4f, PassabilityTuning.JumpV0); // 6 -> 5,4: daha kisa ziplama (tepe 1,49 m)
             Assert.AreEqual(0.45f, PassabilityTuning.ReactSeconds);
             Assert.AreEqual(0.65f, PassabilityTuning.StumbleSpeedFactor);
             Assert.AreEqual(1.3f, PassabilityTuning.BoostFactor);
@@ -95,8 +95,9 @@ namespace Bendrunner.Tests.Chunks
             Assert.AreEqual(3f, PassabilityTuning.AirWindowPad);
             Assert.AreEqual(0.5f, PassabilityTuning.GlideSecondsPad);
             Assert.AreEqual(7.8f, PassabilityTuning.VLo, 1e-4f);
-            Assert.AreEqual(31.2f, PassabilityTuning.VHi, 1e-4f);
-            Assert.AreEqual(1.223f, PassabilityTuning.JumpAirTime, 1e-3f);
+            Assert.AreEqual(35.1f, PassabilityTuning.VHi, 1e-4f); // MaxRunSpeed 24 -> 27: 27 x 1,3
+            Assert.AreEqual(2f * PassabilityTuning.JumpV0 / PassabilityTuning.Gravity, PassabilityTuning.JumpAirTime, 1e-6f);
+            Assert.AreEqual(1.101f, PassabilityTuning.JumpAirTime, 1e-3f);
             Assert.AreEqual(1.81f, PassabilityTuning.AirTime(PassabilityTuning.SpringV0), 5e-3f);
             Assert.AreEqual(1.56f, PassabilityTuning.AirTime(PassabilityTuning.RampV0), 5e-3f);
             Assert.AreEqual(21.2f, PassabilityRules.RequiredTriggerDistance(24f), 1e-3f);
@@ -104,16 +105,19 @@ namespace Bendrunner.Tests.Chunks
             Assert.AreEqual(14f, PassabilityTuning.PhraseWindowEnd);
         }
 
-        // v_lo'da en uzun gecilebilir Gap 6,2 m; GapMaxMeters (5) v_lo'da ziplanir.
-        // Kirilma (MUTASYON): GapMaxMeters 5 -> 9 yapilinca bu test kirmizi olur.
+        // v_lo'da en uzun gecilebilir Gap v_lo T_air - 1 - 0,3 v_lo (JumpV0 5,4 ile ~5,25 m; 6 ile 6,2 idi);
+        // GapMaxMeters (5) v_lo'da ziplanir. Kirilma (MUTASYON): GapMaxMeters 5 -> 9 ya da JumpV0 5,4 -> 5,0 ile kirmizi.
         [Test]
-        public void Gap_VLo_MaxGapJumpable_AndLimitIs62()
+        public void Gap_VLo_MaxGapJumpable_AndLimitFromJumpV0()
         {
             Assert.IsTrue(PassabilityRules.IsGapJumpable(PassabilityTuning.GapMaxMeters, PassabilityTuning.VLo),
                 "GapMaxMeters v_lo'da ziplanamiyor");
             Assert.IsTrue(PassabilityRules.IsGapJumpable(PassabilityTuning.GapMinMeters, PassabilityTuning.VLo));
-            Assert.IsTrue(PassabilityRules.IsGapJumpable(6.2f, PassabilityTuning.VLo));
-            Assert.IsFalse(PassabilityRules.IsGapJumpable(6.3f, PassabilityTuning.VLo));
+            float limit = PassabilityTuning.VLo * PassabilityTuning.JumpAirTime - PassabilityTuning.GapTakeoffMeters
+                          - PassabilityTuning.GapReactSeconds * PassabilityTuning.VLo;
+            Assert.AreEqual(5.25f, limit, 0.01f);
+            Assert.IsTrue(PassabilityRules.IsGapJumpable(limit - 0.01f, PassabilityTuning.VLo));
+            Assert.IsFalse(PassabilityRules.IsGapJumpable(limit + 0.01f, PassabilityTuning.VLo));
             Assert.IsTrue(PassabilityRules.IsGapJumpable(PassabilityTuning.GapMaxMeters, PassabilityTuning.VHi));
 
             // Kural ozeti: 3 seritte 7 m Gap v_lo'da gecilemez; GapMaxMeters'lik Gap gecilir.
@@ -197,9 +201,11 @@ namespace Bendrunner.Tests.Chunks
             Assert.IsTrue(PassabilityRules.HasPassablePath(twoRows, 5f));
             Assert.IsFalse(PassabilityRules.HasPassablePath(twoRows, 10f));
 
+            // Ikinci sira tek ziplama menzilinin hemen icinde (v_lo T_air - 1 = 7,59 m; v0 6 ile 8,54 idi, sabit 12 m disarida kalirdi).
+            float single = PassabilityTuning.VLo * PassabilityTuning.JumpAirTime - PassabilityTuning.SingleJumpPadMeters;
             List<ChunkObstacle> near = new List<ChunkObstacle>();
             LowRow(near, 5f);
-            LowRow(near, 12f);
+            LowRow(near, 5f + single - ChunkLibrary.LowDepth - 0.05f);
             Assert.IsTrue(PassabilityRules.HasPassablePath(Chunk(Len, near.ToArray()), 10f), "tek ziplamaya sigar");
         }
 

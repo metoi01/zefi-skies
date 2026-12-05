@@ -35,7 +35,7 @@ public class PlayerController : MonoBehaviour
 
     /// <summary>Fever Boost (hiz yayi, dokunulmazlik, Gap koprusu, bitis uyarisi): her Playing karesinde ilerler.</summary>
     public Bendrunner.Fever.FeverBoost Fever { get; } = new Bendrunner.Fever.FeverBoost();
-    // ESKI ALAN, KULLANILMAZ: sahnede 500 yazili; hiz tavani PlayerTuning.MaxSpeedCap (24).
+    // ESKI ALAN, KULLANILMAZ: sahnede 500 yazili; hiz tavani PlayerTuning.MaxSpeedCap (26).
     // Genel alan, serilestirilmis sahne verisi bozulmasin diye duruyor.
     public float maxSpeed;
     public float sidewaysSpeed = 2f;
@@ -77,8 +77,7 @@ public class PlayerController : MonoBehaviour
     private float _jumpForceMultiplier = 1f;
     private bool _boostedJump;   // bu ziplama yuksek ziplama guclendiricisiyle basladi (tepe sinirli, hafif yercekimi)
 
-    private readonly DifficultyCurve _speedCurve =
-        new DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds);
+    private readonly DifficultyCurve _speedCurve = PlayerTuning.NewSpeedCurve();
 
     // Egilme
     private bool _isSliding;

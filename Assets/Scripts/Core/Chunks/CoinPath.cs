@@ -74,6 +74,10 @@ namespace Bendrunner.Core.Chunks
         /// yalniz ogenin (yay, egilme, kacis) coin'leri olur. Guvenli seritte engelin yaninda bedava coin olmaz.</summary>
         public const float BandMeters = 3f;
 
+        /// <summary>Seridindeki engelden sonra bu kadar (m) icindeki coin hak edilmistir (engel gecildi); daha gerisi, yan
+        /// seritte engel varken guvenli seritte bedava sayilir (CoinChoreographyTests bedava coin tanimi).</summary>
+        public const float EarnedBackMeters = 8f;
+
         /// <summary>Ayni satira sayilan engeller arasi en buyuk z boslugu (m).</summary>
         public const float RowJoinMeters = 1f;
 
@@ -108,6 +112,10 @@ namespace Bendrunner.Core.Chunks
         /// sik coin: ilk 600 m oyuncuyu baglar), boost koridorunda 1.</summary>
         public const int BreathCells = 2;
         public const int BreathCellsZoneOne = 1;
+
+        /// <summary>Rehber icin yalniz bu kadar ardisik hucre varsa duz cizgi yerine 2 + bosluk + 1 (bosluk ShortGapAt'inci
+        /// hucrede; aralik 4 m = CoinReachability.GroupGapMeters, grup kopmaz).</summary>
+        private const int ShortGuideCells = 4, ShortGapAt = 2;
 
         /// <summary>Kacis seridi bir sonraki satirda kapanan seritse (slalom orgusu) puan eki.</summary>
         public const float WeaveBonus = 1.5f;
@@ -178,6 +186,7 @@ namespace Bendrunner.Core.Chunks
         private static int _nextRhythmCell;
         private static int _breath;
         private static int _lastDiagDir;
+        private static bool _lastStraight; // son ritim grubu duz cizgiydi
         private static bool _started; // en az bir coin kondu (yol basladi)
         private static int _minCell;  // bu hucreden onceki hucrelere coin konmaz (baglantisiz Teleport)
         private static float _leadLand; // onceki parcanin ziplamasinin inisi: oncesinde yer seviyesinde coin yok (oyuncu havada)
@@ -411,6 +420,7 @@ namespace Bendrunner.Core.Chunks
             _leadLand = leadLanding;
             _nextRhythmCell = 0;
             _lastDiagDir = 1;
+            _lastStraight = false;
             _started = false;
             _minCell = 0;
             uint s = unchecked((uint)seed * 2654435761u ^ 0x9E3779B9u);
@@ -517,7 +527,12 @@ namespace Bendrunner.Core.Chunks
         // Serit degisiminin kaynak seridi: kapatan engel ya da yanal cikisi olmayan engel (Gap, Tunnel, NoEnter) [z0, z1]'de mi?
         private static bool NoSwitchFrom(int lane, float z0, float z1)
         {
-            if (Hard(lane, z0, z1, -1)) return true;
+            return Hard(lane, z0, z1, -1) || NoLateralExit(lane, z0, z1);
+        }
+
+        // Seritte yanal cikisi olmayan engel (Gap, Tunnel, NoEnter) [z0, z1]'de mi?
+        private static bool NoLateralExit(int lane, float z0, float z1)
+        {
             IReadOnlyList<ChunkObstacle> obs = _chunk.Obstacles;
             float m = PassabilityTuning.ObstacleMarginMeters;
             for (int i = 0; i < obs.Count; i++)
@@ -733,6 +748,7 @@ namespace Bendrunner.Core.Chunks
             bool dense = (gb - ga) / 2 + 1 < GroupMinCoins; // iki hucrede bir GroupMinCoins'e yetmiyorsa ardisik
             for (int k = ga; k <= gb; k++)
             {
+                if (dense && k == ga + ShortGapAt && gb - ga + 1 == ShortGuideCells) continue; // 2 + bosluk + 1
                 if (!dense && ((k > 0 && CellLane[k - 1] >= 0) || (k + 1 < _cells && CellLane[k + 1] >= 0))) continue;
                 if (Put(k, p.Start, ChunkDecor.CoinY)) last = k;
             }
@@ -989,7 +1005,10 @@ namespace Bendrunner.Core.Chunks
                 int to = from + dir;
                 float zSwitch = z + n * step, zEnd = zSwitch + _v * PassabilityTuning.DefaultSwitchSeconds;
                 if (AnyIn(to, Math.Max(0f, zSwitch - 1f), zEnd + 1f, p.Type == TDuck && to == p.Start ? p.Obs : -1)) return float.NaN;
-                if (NoSwitchFrom(from, Math.Max(0f, zSwitch - 2f), zEnd)) return float.NaN;
+                // Kapatan engel kaynak seritte yalniz serit izinden cikilana dek (SourceLaneClearFraction x Switch; kacis ve
+                // Survive ile ayni) bos olmali; yanal cikissiz engel (Gap, Tunnel, NoEnter) tum degisim boyunca.
+                if (Hard(from, Math.Max(0f, zSwitch - 2f), zSwitch + _v * PassabilityTuning.SourceLaneClearFraction * PassabilityTuning.DefaultSwitchSeconds, -1)
+                    || NoLateralExit(from, Math.Max(0f, zSwitch - 2f), zEnd)) return float.NaN;
                 from = to;
             }
             if (Hard(p.Start, Math.Max(0f, last), p.ElemStart, -1)) return float.NaN;
@@ -1087,6 +1106,7 @@ namespace Bendrunner.Core.Chunks
             _cursor = p.Exit;
             _ready = p.ExitReady;
             _nextRhythmCell = Math.Max(_nextRhythmCell, last + 1 + _breath);
+            _lastStraight = false;
         }
 
         // Parca basi baglantisi: giris seridinde ilk hucreye coin, oradan hedef seride serit yayi (gerekirse iki adim).
@@ -1141,18 +1161,36 @@ namespace Bendrunner.Core.Chunks
             int last = -1;
             // Kalkis ve inis pisti (yerde).
             for (int k = CellAtOrAfter(c - half - ArcRunwayCoins * SpacingMeters - dz); k < CellAtOrAfter(c - half - dz) && k < _cells; k++)
-                Put(k, o.Lane, ChunkDecor.CoinY, dz);
+                if (!FreeBeside(o.Lane, CellZ(k) + dz)) Put(k, o.Lane, ChunkDecor.CoinY, dz);
             for (int k = CellAtOrBefore(c + half - dz) + 1; k <= CellAtOrBefore(c + half + ArcRunwayCoins * SpacingMeters - dz) && k < _cells; k++)
-                if (Put(k, o.Lane, ChunkDecor.CoinY, dz)) last = k;
+                if (!FreeBeside(o.Lane, CellZ(k) + dz) && Put(k, o.Lane, ChunkDecor.CoinY, dz)) last = k;
             for (int k = CellAtOrAfter(c - half - dz); k <= CellAtOrBefore(c + half - dz) && k < _cells; k++)
             {
                 float z = CellZ(k) + dz;
                 if (swing && Math.Abs(z - c) < SwingCoinClearMeters) continue;
+                if (FreeBeside(o.Lane, z)) continue;
                 float y = Math.Max(ChunkDecor.CoinY, JumpArcY(z, c, _v));
                 if (Put(k, o.Lane, y, dz) && k > last) last = k;
             }
             if (swing) PlaceSwingEdge(o, c, dz);
             return last;
+        }
+
+        // Yay ucundaki coin bedava mi? Ziplama tepesi (JumpV0) dusuk: yayin uclari ayakta kosanin alim yaricapinda. Seridinde
+        // [z - EarnedBackMeters, z + BandMeters] engelsizken yan seritte z +- BandMeters icinde engel varsa coin guvenli
+        // seritte engelin yaninda bedava olur; konmaz (yay engelin ustunde ve hemen ardinda surer).
+        private static bool FreeBeside(int lane, float z)
+        {
+            IReadOnlyList<ChunkObstacle> obs = _chunk.Obstacles;
+            bool beside = false;
+            for (int i = 0; i < obs.Count; i++)
+            {
+                ChunkObstacle o = obs[i];
+                if (o.ZEnd < z - EarnedBackMeters || o.ZStart > z + BandMeters) continue;
+                if (InLane(o, lane)) return false;
+                if (o.ZEnd >= z - BandMeters) beside = true;
+            }
+            return beside;
         }
 
         // SwingBar yayi: ip hattindaki hucre bos kalir. Ondan onceki coin uzaktaysa (serit degisimi havada, yay seridine
@@ -1285,9 +1323,14 @@ namespace Bendrunner.Core.Chunks
                                - _v * (PassabilityTuning.SourceLaneClearFraction * PassabilityTuning.DefaultSwitchSeconds + EscapeMarginSeconds);
             float firstSwitch = lastSwitch - (switches - 1) * _v * (PassabilityTuning.DefaultSwitchSeconds + PassabilityTuning.ReactSeconds);
             Rhythm(_nextRhythmCell, CellAtOrBefore(firstSwitch) - 1, false);
+            // Oyuncu yeni seride en erken: yol baslamadiysa parca sinirindan (_boundaryStart), basladiysa imlec seridindeki
+            // son coin'den sonra; degisimler arasi v ConnectStep, son degisimin yarisinda alim. Coin'siz bas tarafta en
+            // gec-degisim plani (firstSwitch) yetisilmez olabilir: yeni seritteki ilk coin bu varistan once konmaz.
+            float from = _started ? Math.Max(_ready, LastCoinZ()) : _boundaryStart;
+            float arrive = from + (switches - 1) * _v * ConnectStepSeconds + 0.5f * _v * PassabilityTuning.DefaultSwitchSeconds;
             _cursor = best;
-            _ready = Math.Max(_ready, RowEnd[row]);
-            _nextRhythmCell = Math.Max(_nextRhythmCell, CellAtOrAfter(RowEnd[row] + BandMeters));
+            _ready = Math.Max(_ready, Math.Max(RowEnd[row], arrive));
+            _nextRhythmCell = Math.Max(_nextRhythmCell, CellAtOrAfter(Math.Max(RowEnd[row] + BandMeters, _ready)));
         }
 
         // Ogesiz satirda imlec seridi tamamen bossa (bant boyunca hic engel yok): bant boyunca iki hucrede bir (4 m arali)
@@ -1321,18 +1364,28 @@ namespace Bendrunner.Core.Chunks
                     continue;
                 }
                 // Bicim: duz 3'lu %25, kesikli (2 + bosluk + 2) %37,5, capraz gecis %37,5 (yalniz son bolumde; olmazsa kesikli).
-                // Boost koridorunda akan dalga: yalniz capraz gecis, yon her grupta doner, nefes 1 hucre.
+                // Boost koridorunda akan dalga: yalniz capraz gecis, yon her grupta doner, nefes 1 hucre. Duz gruptan sonra
+                // duz grup gelmez (kesikli olur; yer yalniz duz grup kadarsa bos kalir): uzun bos yolda tek tip cizgi dizisi
+                // olmaz. Araya oge girince sayac sifirlanir.
                 bool corridor = CellCorridor[k];
                 uint roll = (NextRandom() >> 8) % 8u;
                 uint shape = corridor ? 2u : (roll < 2u ? 0u : (roll < 5u ? 1u : 2u));
+                if (shape == 0u && _lastStraight) shape = 1u;
                 int n = shape == 0u ? GroupMinCoins : GroupMaxCoins - (int)((NextRandom() >> 8) % 2u); // duz kisa (3), digerleri 4-5
                 if (n > run) n = run;
                 int breath = corridor ? 1 : _breath;
+                if (_lastStraight && n < 4)
+                {
+                    k += run + 1; // kisa kalan yer yine duz olurdu: bos kalir
+                    continue;
+                }
                 if (shape == 2u && (diagonal || corridor) && n >= 4 && TryDiagonal(k, n, to, corridor))
                 {
+                    _lastStraight = false;
                     k += n + breath;
                     continue;
                 }
+                _lastStraight = shape == 0u || n < 4;
                 if (shape != 0u && n >= 4)
                 {
                     for (int i = 0; i < n; i++)
@@ -1595,7 +1648,15 @@ namespace Bendrunner.Core.Chunks
                 if (n > bestN) { bestN = n; bestK = k0; bestLane = laneAt; }
             }
             if (bestN < GroupMinCoins) return;
-            for (int k = bestK; k < bestK + bestN; k++) Put(k, bestLane, ChunkDecor.CoinY);
+            for (int k = bestK; k < bestK + bestN; k++)
+                if (bestN != ShortGuideCells || k != bestK + ShortGapAt) Put(k, bestLane, ChunkDecor.CoinY); // 4 hucre: 2 + bosluk + 1
+        }
+
+        // Son konan coin'in z'si (yoksa float.MinValue).
+        private static float LastCoinZ()
+        {
+            for (int k = _cells - 1; k >= 0; k--) if (CellLane[k] >= 0) return CellZ(k) + CellDz[k];
+            return float.MinValue;
         }
 
         private static bool AnyCoin()
@@ -1619,7 +1680,8 @@ namespace Bendrunner.Core.Chunks
             }
             else if (n >= GroupMinCoins)
             {
-                for (int k = k0; k < k0 + n; k++) Put(k, _cursor, ChunkDecor.CoinY);
+                for (int k = k0; k < k0 + n; k++)
+                    if (n != ShortGuideCells || k != k0 + ShortGapAt) Put(k, _cursor, ChunkDecor.CoinY); // 4 hucre: 2 + bosluk + 1
             }
         }
 

@@ -190,9 +190,24 @@ namespace Bendrunner.Tests.Workflow
         [Test]
         public void TimeToReach_IntegratesTheSpeedCurve()
         {
-            // Hiz 12..24 m/sn: 600 m en az 25 sn, en cok 50 sn.
+            // Hiz 12..26 m/sn: 600 m en az 23 sn, en cok 50 sn.
             float t = DebugMenu.TimeToReach(600f);
-            Assert.That(t, Is.InRange(25f, 50f));
+            Assert.That(t, Is.InRange(23f, 50f));
+        }
+
+        // Bolgeye atlama, oyuncunun gercek hiz egrisiyle (PlayerTuning.NewSpeedCurve) tutarli olmali: egriyi TimeToReach'in
+        // dondurdugu sureye kadar ince adimla integre edince varilan mesafe istenen mesafe olur (0,01 sn adim ve float toplama hatasi < 1,5 m).
+        [TestCase(600f)]
+        [TestCase(3000f)]
+        [TestCase(6000f)]
+        public void TimeToReach_DistanceUnderGameSpeedCurveMatchesRequest(float meters)
+        {
+            DifficultyCurve curve = PlayerTuning.NewSpeedCurve();
+            float t = DebugMenu.TimeToReach(meters);
+            double d = 0.0;
+            const double dt = 0.001;
+            for (double x = 0.0; x < t; x += dt) d += curve.Speed((float)x) * dt;
+            Assert.AreEqual(meters, d, 1.5, "t=" + t);
         }
 
         [TestCase(0)]

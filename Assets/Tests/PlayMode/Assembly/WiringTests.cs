@@ -113,8 +113,8 @@ namespace Bendrunner.Tests.Assembly
             Assert.AreEqual(PlayerTuning.RampSeconds, w.World.RampSeconds, 1e-6f, "WorldStreamer rampasi = PlayerTuning");
             Assert.AreEqual(PlayerTuning.MinSpeed, w.World.MinSpeed, 1e-6f);
             Assert.AreEqual(PlayerTuning.MaxSpeedCap, w.World.MaxSpeed, 1e-6f);
-            Assert.AreEqual(210f, PlayerTuning.RampSeconds, 1e-6f, "hedef: 210 sn");
-            Assert.AreEqual(24f, PlayerTuning.MaxSpeedCap, 1e-6f, "Tavan 24 (gecilebilirlik)");
+            Assert.AreEqual(180f, PlayerTuning.RampSeconds, 1e-6f, "hedef: 180 sn (ease-out hiz)");
+            Assert.AreEqual(26f, PlayerTuning.MaxSpeedCap, 1e-6f, "Tavan 26 (parcalar MaxRunSpeed 27'ye dek gecilebilir)");
 
             // Kosarken efektler uretiliyor (toz/hiz cizgisi) ve tema renkleri bir kez uygulandi.
             yield return Frames(120);
@@ -122,6 +122,26 @@ namespace Bendrunner.Tests.Assembly
             Assert.Greater(theme.ApplyCount, 0, "Tema renkleri uygulandi");
             Assert.AreEqual((float)w.Ui.Session.Distance, theme.Distance, 1.5f, "Tema mesafesi = RunSession.Distance");
             AssertNoBadLogs();
+        }
+
+        // Oyuncu ve dunya ayni hiz egrisini kullanir (min/max/rampa esitligi yetmez: sekil de ayni olmali).
+        // Kirilma (MUTASYON): WorldStreamer hiz seklini (SpeedEaseOutPower) gecmezse t = 60'ta ~3,6 m/sn ayrisir.
+        [UnityTest]
+        public IEnumerator SpeedCurve_PlayerAndWorld_SameSpeedAtSameTime()
+        {
+            yield return LoadLevel();
+            yield return Frames(5);
+            GameWiring w = FindWiring();
+            SafetyNet();
+            foreach (float t in new[] { 30f, 60f, 120f })
+            {
+                w.World.StartRunSeconds = t;
+                w.World.Begin(w.World.Seed);
+                w.Player.DebugSetRunSeconds(t);
+                Assert.AreEqual(w.Player.forwardSpeed, w.World.CurrentSpeed, 1e-3f, "t=" + t + ": oyuncu ve dunya hizi");
+                Assert.AreEqual(PlayerTuning.NewSpeedCurve().Speed(t), w.World.CurrentSpeed, 1e-3f, "t=" + t);
+            }
+            w.World.StartRunSeconds = 0f;
         }
 
         // ---------------------------------------------------------------- kilometre tasi
@@ -138,8 +158,11 @@ namespace Bendrunner.Tests.Assembly
             Assert.AreEqual(0, w.MilestonesSeen);
             int played = w.Audio.PlayedCount;
 
-            // Speed01 %25'i gecsin (smoothstep: t = 0,4 x rampa -> ~0,35).
-            w.Player.DebugSetRunSeconds(PlayerTuning.RampSeconds * 0.4f);
+            // Speed01 %25'i gecsin, %50'ye varmasin (~0,35): ease-out egrinin tersi t = Ramp (1 - (1 - 0,35)^(1 / us)).
+            // (Eski smoothstep'te t = 0,4 x rampa ~0,35 verirdi; ease-out'ta 0,51 verir ve iki kilometre tasi gecer.)
+            float target01 = 0.35f;
+            w.Player.DebugSetRunSeconds(PlayerTuning.RampSeconds
+                * (1f - Mathf.Pow(1f - target01, 1f / PlayerTuning.SpeedEaseOutPower)));
             int levelUpPeak = 0;
             yield return WaitUntil(() => w.MilestonesSeen > 0, "kilometre tasi", 30);
             levelUpPeak = w.Vfx.Pool.ActiveOfTag(VfxTag.LevelUp);

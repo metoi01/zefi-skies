@@ -104,7 +104,9 @@ public class GlideTests
         yield return WaitUntil(() => _player.IsGliding, "suzulme");
         // Baslangic karesinde yukselis bitmisti (dusus basladi).
         Assert.LessOrEqual(_player._verticalVelocity, 0f, "Yukselirken suzulme baslamaz");
-        Assert.Greater(Height, 1.5f, "Tepeye yakin basladi (apeks ~1,8 m)");
+        // Tepe BaseJumpForce^2 / 2g (5,4 ile ~1,49 m; 6 ile ~1,83 m idi ve sabit esik 1,5'ti): tepeden en cok 0,3 m asagida.
+        float apex = PlayerTuning.BaseJumpForce * PlayerTuning.BaseJumpForce / (2f * -Physics.gravity.y);
+        Assert.Greater(Height, apex - 0.3f, "Tepeye yakin basladi (apeks " + apex.ToString("0.00") + " m)");
     }
 
     [UnityTest]
