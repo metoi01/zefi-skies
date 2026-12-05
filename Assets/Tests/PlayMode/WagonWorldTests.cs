@@ -21,9 +21,10 @@ namespace Bendrunner.Tests.Variety
     public class WagonWorldTests
     {
         // Tohum: akista >= 3 vagon parcasi ve ekranda vagonlu >= 30 kare veren dunya (olcum testleri bunu ister). Kalip havuzu
-        // buyuyunce (uzun barikat kaliplari) rastgele dizi degisti: 4242 bu dalda 1 vagon veriyordu (31 tohumda ortalama
-        // vagon parcasi 2,87 -> 2,77, vagonlu kare 59,4 -> 54,9); 3466 olculdu: 4 guverte, 115 vagonlu kare.
-        private const int Seed = 3466;
+        // buyuyunce (uzun barikat kaliplari) ve hiz/ziplama ayari degisince rastgele dizi degisti: 4242 bu dalda 1 vagon veriyordu
+        // (31 tohumda ortalama vagon parcasi 2,87 -> 2,77, vagonlu kare 59,4 -> 54,9); sonra 3466 yalniz 2 guverte verdi
+        // (1-30 tohumda ortalama 3,0 guverte, 52 vagonlu kare); 4 olculdu: 5 guverte, 141 vagonlu kare, 10 guverte geri donusu.
+        private const int Seed = 4;
         private readonly List<GameObject> _spawned = new List<GameObject>();
         private static byte[] Sink;
 
