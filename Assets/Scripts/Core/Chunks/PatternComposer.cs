@@ -330,6 +330,7 @@ namespace Bendrunner.Core.Chunks
             if (!dropAllowed && ContainsDrop(p)) return false;
             if (!_wagonsAllowed && ContainsWagon(p)) return false;
             if (!WagonsEnabled && p.JumpRhythm) return false; // ziplama ritmi de yeni dunya katmaninda; kapaliyken eski dunya birebir
+            if (!WagonsEnabled && ContainsTall(p)) return false; // uzun barikat da yeni dunya katmaninda
             return !_lastBases.Contains(p.BaseId);
         }
 
@@ -506,6 +507,13 @@ namespace Bendrunner.Core.Chunks
             _sinceDrop = hasDrop ? 0 : _sinceDrop + 1;
             Meters += c.Length;
             ChunkCount++;
+        }
+
+        private static bool ContainsTall(Phrase p)
+        {
+            for (int i = 0; i < p.Items.Count; i++)
+                if (ObstacleFlags.IsTallBlock(p.Items[i].Kind, p.Items[i].Flags)) return true;
+            return false;
         }
 
         private static bool ContainsWagon(Phrase p)

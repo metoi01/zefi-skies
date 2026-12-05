@@ -238,7 +238,7 @@ namespace Bendrunner.Core.Chunks
                         if (k == ObstacleKind.Low) hit = t.Y - r < WorldLayout.LowHeight;
                         else if (k == ObstacleKind.High || k == ObstacleKind.Tunnel)
                             hit = t.Y + r > WorldLayout.HighBottom && t.Y - r < WorldLayout.HighTop;
-                        else hit = t.Y - r < WorldLayout.BlockHeight; // Block, Drop
+                        else hit = t.Y - r < (ObstacleFlags.IsTallBlock(o.Kind, o.Flags) ? WorldLayout.TallBlockHeight : WorldLayout.BlockHeight); // Block, Drop
                         break;
                 }
                 if (hit)
@@ -743,7 +743,7 @@ namespace Bendrunner.Core.Chunks
                     case ObstacleKind.Low: bottom = 0f; top = WorldLayout.LowHeight; return;
                     case ObstacleKind.High:
                     case ObstacleKind.Tunnel: bottom = WorldLayout.HighBottom; top = WorldLayout.HighTop; return;
-                    default: bottom = 0f; top = WorldLayout.BlockHeight; return;
+                    default: bottom = 0f; top = ObstacleFlags.IsTallBlock(o.Kind, o.Flags) ? WorldLayout.TallBlockHeight : WorldLayout.BlockHeight; return;
                 }
             }
 

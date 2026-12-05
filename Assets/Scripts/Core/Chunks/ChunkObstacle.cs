@@ -22,6 +22,18 @@ namespace Bendrunner.Core.Chunks
 
         /// <summary>Engel guverte ustunde (MVP'de gecilebilirlik bu bayrakli parcayi reddeder).</summary>
         public const byte OnDeck = 32;
+
+        /// <summary>
+        /// Yalniz Block: uzun barikat (WorldLayout.TallBlockHeight). Gecilebilirlik, coin ve carpisma kurallari Block ile
+        /// ayni (Block zaten atlanamaz); fark gorsel boy ve carpisma kutusu: yuksek ziplamada bile "atlanabilir" gorunmez.
+        /// </summary>
+        public const byte Tall = 64;
+
+        /// <summary>Uzun barikat mi (tur Block ve Tall bayragi)?</summary>
+        public static bool IsTallBlock(ObstacleKind kind, byte flags)
+        {
+            return kind == ObstacleKind.Block && (flags & Tall) != 0;
+        }
     }
 
     /// <summary>
@@ -58,6 +70,8 @@ namespace Bendrunner.Core.Chunks
                 throw new ArgumentException("ZEnd, ZStart'tan kucuk olamaz.");
             if (float.IsNaN(triggerDistance) || triggerDistance < 0f)
                 throw new ArgumentOutOfRangeException("triggerDistance", "TriggerDistance >= 0 olmali.");
+            if ((flags & ObstacleFlags.Tall) != 0 && kind != ObstacleKind.Block)
+                throw new ArgumentException("Tall bayragi yalniz Block'ta.", "flags");
 
             Lane = lane;
             ZStart = zStart;

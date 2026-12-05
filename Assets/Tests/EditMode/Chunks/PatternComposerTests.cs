@@ -415,6 +415,13 @@ namespace Bendrunner.Tests.Chunks
                     Assert.IsTrue(p.SetPiece, p.Id);
                     continue;
                 }
+                bool tall = false;
+                foreach (PhraseItem it in p.Items) if ((it.Flags & ObstacleFlags.Tall) != 0) tall = true;
+                if (tall)
+                {
+                    // Uzun barikat kaliplari biyomdan bagimsiz (tek gorsel) ve bolge 2+ ortak; biyom sayimina girmez (TallBarrierTests).
+                    continue;
+                }
                 if (p.JumpRhythm)
                 {
                     // Ziplama ritmi kaliplari da biyomlar arasi ortak set-piece'tir (CoinChoreographyTests); biyom sayimina girmez.

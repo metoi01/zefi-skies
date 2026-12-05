@@ -138,6 +138,30 @@ namespace Bendrunner.World
             return go;
         }
 
+        /// <summary>
+        /// Uzun barikat (Block + ObstacleFlags.Tall): biyom basina mesh (TallBlockMesh; yalniz kenar bandi biyom tonunda), tek pasli kabuk malzemesi,
+        /// collider 3,4 x TallBlockHeight x 1,6. Carpisma ve gecilebilirlik Block ile ayni (tur Block); nefes yok (agir, sabit).
+        /// tall false ya da tur Block degilse Create(kind, biome).
+        /// </summary>
+        public static GameObject Create(ObstacleKind kind, int biome, bool tall)
+        {
+            if (!tall || kind != ObstacleKind.Block) return Create(kind, biome);
+            biome = Wrap(biome);
+            GameObject go = new GameObject("Obstacle_BlockTall_" + biome);
+            go.tag = ObstacleTag;
+            go.AddComponent<MeshFilter>().sharedMesh = TallBlockMesh(biome);
+            go.AddComponent<MeshRenderer>().sharedMaterial = OutlineShell.Material;
+            BoxCollider box = go.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            SetBox(box, WorldLayout.ObstacleWidth, 0f, WorldLayout.TallBlockHeight, ChunkLibrary.BlockDepth);
+            ObstacleInfo info = go.AddComponent<ObstacleInfo>();
+            info.Kind = ObstacleKind.Block;
+            info.FinalKind = ObstacleKind.Block;
+            info.Flags = ObstacleFlags.Tall;
+            info.Biome = biome;
+            return go;
+        }
+
         /// <summary>Oyuncuyu durduran (CollisionDetection'in "Obstacle" saydigi) turler. Pad, rampa ve bosluk degil.</summary>
         public static bool IsHazard(ObstacleKind kind)
         {
@@ -423,6 +447,7 @@ namespace Bendrunner.World
                 GetMesh(ObstacleKind.Tunnel, b, PassabilityTuning.TunnelMaxMeters);
             }
             for (int b = 0; b < ZoneRules.BiomeCount; b++) RailMesh(b);
+            for (int b = 0; b < ZoneRules.BiomeCount; b++) TallBlockMesh(b);
             SwingPivotMesh(false);
             SwingPivotMesh(true);
             WagonFactory.Warm();
@@ -561,6 +586,120 @@ namespace Bendrunner.World
             // Ic dolgu: dort yuvarlak kosenin bulustugu yerde yol gorunmesin (kupun arkasinda koyu cekirdek).
             kit.RoundedBox(Matrix4x4.Translate(new Vector3(0f, low.y, zc + 0.1f)), new Vector3(1.1f, 1.1f, 1.1f), 0.1f, 1, p => Dark);
             return OutlineShell.Add(kit.ToMesh("Block"), Palette.Ink, -1);
+        }
+
+        // ------------------------------------------------------------------ Uzun barikat (3,4 x 3,8 x 1,6)
+
+        private static readonly Mesh[] TallBlocks = new Mesh[ZoneRules.BiomeCount];
+
+        /// <summary>Uzun barikat mesh'i (biyom basina; kenar bandi biyom tonunda, gerisi ortak; paylasilan).</summary>
+        public static Mesh TallBlockMesh(int biome)
+        {
+            biome = Wrap(biome);
+            return TallBlocks[biome] != null ? TallBlocks[biome] : (TallBlocks[biome] = BuildTallBlock(biome));
+        }
+
+        /// <summary>Barikat seridi genisligi (m; yatay olcu) ve egimi (45 derece).</summary>
+        public const float TallStripeWidth = 0.62f;
+
+        /// <summary>Barikat "kapali" kiraz ailesi: serit, koyu kenar, acik ton (palet birlesince Palette'e tasinacak).</summary>
+        public static readonly Color32 TallCherry = Palette.FromHex("#D2506A");
+        public static readonly Color32 TallCherryDark = Palette.FromHex("#8C2A48");
+        public static readonly Color32 TallCherryLight = Palette.FromHex("#F08A98");
+
+        /// <summary>
+        /// Barikat kenar bandi rengi: biyomun yol kenari tonu; Nane (yesil kenar) ve Gece (soguk acik mavi kenar, koyu gokte
+        /// silik) biyomlarinda sicak Pufo yanagi mercani.
+        /// </summary>
+        public static Color32 TallTrim(int biome)
+        {
+            biome = Wrap(biome);
+            return biome == 1 || biome == 4 ? Palette.PufoCheek : ThemeData.At(biome).RoadEdge;
+        }
+
+        // SEKER BARIKATI (oyuncak seker levha): sicak tahta kizak taban; iki seker cubugu dikme (kiraz / krem halkalar, acik
+        // kiraz tepe, koyu kiraz dip); aralarinda sicak krem pano, on yuzunde 45 derece kiraz seritler ("kapali"); panonun ust ve alt kenarinda biyom
+        // tonunda kenar bandi; her dikmenin ustunde parlak tepeli sari uyari lambasi (yan yana iki barikat lamba sirasiyla
+        // tek duvar gibi okunur). Tepe = TallBlockHeight (collider ile ayni). Kontur mesh'e pisirili (tek pas); seritler kabuksuz.
+        private static Mesh BuildTallBlock(int biome)
+        {
+            MeshKit kit = new MeshKit();
+            float h = WorldLayout.TallBlockHeight, d = ChunkLibrary.BlockDepth, zc = d * 0.5f;
+            float hw = WorldLayout.ObstacleWidth * 0.5f;
+            Color32 cream = Palette.RoadCream, candy = TallCherry, wood = Palette.WagonWood, trim = TallTrim(biome);
+            const float baseH = 0.32f, postR = 0.27f, lampR = 0.21f;
+            float postTop = h - 0.1f - 1.75f * lampR; // lamba tepesi = h
+            float panelBottom = baseH, panelTop = postTop - 0.22f;
+            const float panelZ0 = 0.35f, panelZ1 = 1.25f;
+            float postX = hw - postR;
+            // Taban: sicak tahta kizak (ust yuz acik, govde koyu ton).
+            kit.RoundedBox(new Vector3(0f, baseH * 0.5f, zc), new Vector3(WorldLayout.ObstacleWidth, baseH, d), 0.1f, 1,
+                p => p.y > 0.05f ? Tone(wood, 1.08f) : Tone(wood, 0.92f));
+            // Pano (krem) ve biyom tonunda ust/alt kenar bandi.
+            kit.RoundedBox(new Vector3(0f, (panelBottom + panelTop) * 0.5f, 0.5f * (panelZ0 + panelZ1)),
+                new Vector3(2f * postX, panelTop - panelBottom, panelZ1 - panelZ0), 0.05f, 1, p => cream);
+            // Ust bant kalin (uzaktan boy algisi), alt bant ince.
+            const float band = 0.2f, topBand = 0.28f;
+            kit.RoundedBox(new Vector3(0f, panelBottom + band * 0.5f, 0.5f * (panelZ0 + panelZ1)), new Vector3(2f * postX, band, panelZ1 - panelZ0 + 0.12f), 0.06f, 1, p => trim);
+            kit.RoundedBox(new Vector3(0f, panelTop - topBand * 0.5f, 0.5f * (panelZ0 + panelZ1)), new Vector3(2f * postX, topBand, panelZ1 - panelZ0 + 0.12f), 0.06f, 1, p => trim);
+            const int rings = 5;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * postX;
+                // Seker cubugu dikme: ahududu / krem halkalar (ustten alta profil).
+                var prof = new List<Vector2> { V(0f, postTop), V(postR * 0.8f, postTop), V(postR, postTop - 0.06f) };
+                var cols = new List<Color32> { TallCherryLight, TallCherryLight };
+                float run = postTop - 0.06f - baseH;
+                for (int k = 1; k <= rings; k++)
+                {
+                    prof.Add(V(postR, postTop - 0.06f - run * k / rings));
+                    cols.Add(k == rings ? TallCherryDark : (k & 1) == 1 ? candy : cream);
+                }
+                kit.Lathe(prof, cols, 6, Matrix4x4.Translate(new Vector3(x, 0f, zc)));
+                // Uyari lambasi: koyu sari ayak + sari kubbe, tepesi acik sari parlama.
+                kit.Lathe(new[] { V(0f, postTop + 0.1f), V(0.17f, postTop + 0.1f), V(0.2f, postTop - 0.02f) }, new[] { Palette.CoinDark, Palette.CoinDark }, 6,
+                    Matrix4x4.Translate(new Vector3(x, 0f, zc)));
+                float ly = postTop + 0.1f;
+                kit.Lathe(new[] { V(0f, ly + 1.75f * lampR), V(lampR * 0.55f, ly + 1.6f * lampR), V(lampR * 0.92f, ly + 1.15f * lampR), V(lampR, ly + 0.6f * lampR), V(lampR * 0.8f, ly) },
+                    new[] { Palette.CoinLight, Palette.CoinBody, Palette.CoinBody, Palette.CoinBody }, 6, Matrix4x4.Translate(new Vector3(x, 0f, zc)));
+            }
+            int hull = kit.VertexCount;
+            // Seritler: panonun on yuzunde (dikmeler ve kenar bantlari arasi), 45 derece paralelkenarlar dikdortgene kirpilir.
+            float x0 = -postX + postR, x1 = postX - postR, y0 = panelBottom + band, y1 = panelTop - topBand;
+            float zf = panelZ0 - 0.06f;
+            float period = 2f * TallStripeWidth;
+            for (float c = x0 + y0 - period; c < x1 + y1; c += period)
+                StripeBand(kit, x0, x1, y0, y1, c, c + TallStripeWidth, zf, TallCherry);
+            return OutlineShell.Add(kit.ToMesh("BlockTall_B" + biome), Palette.Ink, hull);
+        }
+
+        // { lo <= x + y <= hi } bandi ile [x0,x1] x [y0,y1] dikdortgeninin kesisimi, z = zf'de -z'ye bakan duz yuz.
+        private static void StripeBand(MeshKit kit, float x0, float x1, float y0, float y1, float lo, float hi, float zf, Color32 color)
+        {
+            List<Vector2> poly = new List<Vector2> { new Vector2(x0, y0), new Vector2(x1, y0), new Vector2(x1, y1), new Vector2(x0, y1) };
+            poly = ClipSum(poly, lo, 1f);
+            poly = ClipSum(poly, hi, -1f);
+            if (poly.Count < 3) return;
+            Vector3 n = Vector3.back;
+            for (int i = 1; i + 1 < poly.Count; i += 2)
+            {
+                Vector2 a = poly[0], b = poly[i], c = poly[i + 1], e = i + 2 < poly.Count ? poly[i + 2] : poly[i + 1];
+                kit.FlatQuad(new Vector3(a.x, a.y, zf), new Vector3(b.x, b.y, zf), new Vector3(c.x, c.y, zf), new Vector3(e.x, e.y, zf), n, color);
+            }
+        }
+
+        // Konveks cokgeni s * (x + y - k) >= 0 yari duzlemine kirpar.
+        private static List<Vector2> ClipSum(List<Vector2> poly, float k, float s)
+        {
+            List<Vector2> result = new List<Vector2>(poly.Count + 2);
+            for (int i = 0; i < poly.Count; i++)
+            {
+                Vector2 p = poly[i], q = poly[(i + 1) % poly.Count];
+                float dp = s * (p.x + p.y - k), dq = s * (q.x + q.y - k);
+                if (dp >= 0f) result.Add(p);
+                if ((dp >= 0f) != (dq >= 0f)) result.Add(Vector2.Lerp(p, q, dp / (dp - dq)));
+            }
+            return result;
         }
 
         // ------------------------------------------------------------------ Low derileri (3,4 x 0,8 x 0,7)
