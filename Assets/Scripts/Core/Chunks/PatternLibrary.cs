@@ -38,6 +38,12 @@ namespace Bendrunner.Core.Chunks
         public static readonly float SlalomRowStep =
             (PassabilityTuning.VHi * (PassabilityTuning.DefaultSwitchSeconds + PassabilityTuning.ReactSeconds) + ChunkLibrary.BlockDepth) / 2f;
 
+        /// <summary>BR_WallHop: Low iki barikatin ortasinda (dar koridorda zorunlu ziplama).</summary>
+        public const float WallHopLowZ = 0.45f;
+
+        /// <summary>BR_WallSwitch ilk duvar satirinin z'si (parca basina gore, set-piece).</summary>
+        public const float WallSwitchStartZ = 6f;
+
         static PatternLibrary()
         {
             List<Phrase> all = new List<Phrase>();
@@ -127,6 +133,17 @@ namespace Bendrunner.Core.Chunks
             int b2to5 = b2 | b3 | b4 | b5;
             all.Add(Rhythm("R_DoubleHop", 1, b2to5, L(0, 0f), L(1, 0f), L(2, 0f), L(0, jumpBeat), L(1, jumpBeat), L(2, jumpBeat)));
             all.Add(Rhythm("R_HopDuck", 1, b2to5, L(0, 0f), L(1, 0f), L(2, 0f), H(0, hopDuckBeat), H(1, hopDuckBeat), H(2, hopDuckBeat)));
+
+            // ---- Uzun barikat (Block + ObstacleFlags.Tall; bolge 2+, biyomlar arasi ortak, yeni dunya katmaninda) ----
+            // Bir sirada en cok 2 serit kapanir (en az biri acik). Barikat yuksek ziplamayla da asilmaz: cozum serit, ziplama
+            // ya da egilme. Bolge 1'de ve ogreticilerde yok.
+            all.Add(Std("BR_Wall2", 1, 2, b2to5, CoinRecipe.Trail, BT(0, 0f), BT(1, 0f)));
+            all.Add(Std("BR_WallHop", 2, 2, b2to5, CoinRecipe.Arc, BT(0, 0f), BT(2, 0f), L(1, WallHopLowZ)));
+            all.Add(Std("BR_WallDuck", 2, 3, b3 | b4 | b5, CoinRecipe.Trail, BT(1, 0f), BT(2, 0f), H(0, 0f)));
+            // Iki ardisik duvar, acik serit 2 -> 1: satir araligi Slalom ile ayni (v_hi'de serit degisimi + tepki).
+            all.Add(Set("BR_WallSwitch", 2, 3, b3 | b4 | b5, false, CoinRecipe.Trail,
+                BT(0, WallSwitchStartZ), BT(1, WallSwitchStartZ),
+                BT(0, WallSwitchStartZ + SlalomRowStep), BT(2, WallSwitchStartZ + SlalomRowStep)));
 
             // ---- Ogretici kaliplar (bolge basindaki ilk 2 parca; tek eleman, tier 0) ----
             all.Add(TutStd("B2_Tut_Gap", 2, b2, Gap(1, 0f, g4)));
@@ -221,6 +238,7 @@ namespace Bendrunner.Core.Chunks
         }
 
         private static PhraseItem B(int lane, float z) { return Item(lane, z, ChunkLibrary.BlockDepth, ObstacleKind.Block, 0); }
+        private static PhraseItem BT(int lane, float z) { return Item(lane, z, ChunkLibrary.BlockDepth, ObstacleKind.Block, ObstacleFlags.Tall); }
         private static PhraseItem L(int lane, float z) { return Item(lane, z, ChunkLibrary.LowDepth, ObstacleKind.Low, 0); }
         private static PhraseItem H(int lane, float z) { return Item(lane, z, ChunkLibrary.HighDepth, ObstacleKind.High, 0); }
         private static PhraseItem Gap(int lane, float z, float g) { return Item(lane, z, g, ObstacleKind.Gap, ObstacleFlags.NoEnter); }

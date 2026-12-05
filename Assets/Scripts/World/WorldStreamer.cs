@@ -449,7 +449,7 @@ namespace Bendrunner.World
             {
                 ChunkObstacle o = obstacles[i];
                 if (o.Kind == ObstacleKind.Drop) continue; // gokten dusen nesne (SkyDropDirector)
-                GameObject go = PoolFor(o.Kind, chunk.Biome).Get(root);
+                GameObject go = PoolFor(o.Kind, chunk.Biome, ObstacleFlags.IsTallBlock(o.Kind, o.Flags)).Get(root);
                 float x = o.Kind == ObstacleKind.Ramp ? 0f : WorldLayout.LaneX(o.Lane);
                 go.transform.localPosition = new Vector3(x, 0f, o.ZStart);
                 go.transform.localRotation = Quaternion.identity;
@@ -712,15 +712,17 @@ namespace Bendrunner.World
 
         // ------------------------------------------------------------------ havuzlar
 
-        private GameObjectPool PoolFor(ObstacleKind kind, int biome)
+        // Havuz anahtari (tur, biyom, uzun): uzun barikat ile normal Block ayni havuza karismaz.
+        private GameObjectPool PoolFor(ObstacleKind kind, int biome, bool tall)
         {
-            int key = (int)kind * 8 + biome;
+            int key = ((int)kind * 8 + biome) * 2 + (tall ? 1 : 0);
             GameObjectPool pool;
             if (!_obstaclePools.TryGetValue(key, out pool))
             {
                 ObstacleKind k = kind;
                 int b = biome;
-                pool = new GameObjectPool(() => ObstacleFactory.Create(k, b), _poolHome);
+                bool t = tall;
+                pool = new GameObjectPool(() => ObstacleFactory.Create(k, b, t), _poolHome);
                 _obstaclePools.Add(key, pool);
             }
             return pool;
@@ -772,7 +774,7 @@ namespace Bendrunner.World
                     if (mover != null) chunk.Movers.Remove(mover);
                     SwingBarMotion swing = go.GetComponent<SwingBarMotion>();
                     if (swing != null) chunk.Swings.Remove(swing);
-                    PoolFor(info.Kind, info.Biome).Return(go);
+                    PoolFor(info.Kind, info.Biome, ObstacleFlags.IsTallBlock(info.Kind, info.Flags)).Return(go);
                     if (onCleared != null) onCleared(center);
                 }
             }
@@ -784,7 +786,7 @@ namespace Bendrunner.World
             for (int i = 0; i < list.Count; i++)
             {
                 ObstacleInfo info = list[i].GetComponent<ObstacleInfo>();
-                PoolFor(info.Kind, info.Biome).Return(list[i]);
+                PoolFor(info.Kind, info.Biome, ObstacleFlags.IsTallBlock(info.Kind, info.Flags)).Return(list[i]);
             }
         }
 
@@ -851,7 +853,7 @@ namespace Bendrunner.World
             GameObject[] made = new GameObject[WagonPrewarmPerBiome];
             for (int b = 0; b < ZoneRules.BiomeCount; b++)
             {
-                GameObjectPool pool = PoolFor(ObstacleKind.Wagon, b);
+                GameObjectPool pool = PoolFor(ObstacleKind.Wagon, b, false);
                 for (int i = 0; i < made.Length; i++) made[i] = pool.Get(_poolHome);
                 for (int i = 0; i < made.Length; i++) pool.Return(made[i]);
             }
