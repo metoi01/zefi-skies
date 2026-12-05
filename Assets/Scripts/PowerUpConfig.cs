@@ -22,10 +22,10 @@ public static class PowerUpConfig
     public const float JumpForceMultiplier = 2f;
     /// <summary>
     /// Yuksek ziplamanin ayak tepe yuksekligi (m). TASARIM KURALI: hicbir guclendirici Block'u (2,5 m) asirmaz;
-    /// normal ziplama ~1,83 m. Suzulme yalniz dususte basladigi icin tepeyi artirmaz.
+    /// normal ziplama ~1,49 m. Suzulme yalniz dususte basladigi icin tepeyi artirmaz.
     /// </summary>
     public const float HighJumpApex = 2.2f;
-    /// <summary>Yuksek ziplamada yercekimi olcegi: daha yuksek ve "ay gibi" uzun havada kalis (~1,7 sn; normal ~1,2).</summary>
+    /// <summary>Yuksek ziplamada yercekimi olcegi: daha yuksek ve "ay gibi" uzun havada kalis (~1,7 sn; normal ~1,1).</summary>
     public const float HighJumpGravityScale = 0.6f;
 
     /// <summary>Miknatis yaricapi (m, Pufo govde merkezinden).</summary>

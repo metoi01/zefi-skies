@@ -43,7 +43,7 @@ namespace Bendrunner.Tests.Chunks
         public void Loop_NewMechanicsStillAppear()
         {
             const int seeds = 300;
-            DifficultyCurve curve = new DifficultyCurve(PassabilityTuning.BaseRunSpeed, PassabilityTuning.MaxRunSpeed, 210f);
+            DifficultyCurve curve = PlayerTuning.NewSpeedCurve();
             int[,] counts = new int[9, 11];
             for (int seed = 0; seed < seeds; seed++)
             {
@@ -303,7 +303,7 @@ namespace Bendrunner.Tests.Chunks
             if (meter == null)
                 Assert.Ignore("ayirma olceri bu calisma zamaninda olcmuyor: dogrulanamadi");
 
-            DifficultyCurve curve = new DifficultyCurve(PassabilityTuning.BaseRunSpeed, PassabilityTuning.MaxRunSpeed, 210f);
+            DifficultyCurve curve = PlayerTuning.NewSpeedCurve();
             for (int warm = 0; warm < 3; warm++) RunComposer(warm, curve, null, meter);
             long[] stats = new long[4];
             for (int seed = 10; seed < 60; seed++) RunComposer(seed, curve, stats, meter);

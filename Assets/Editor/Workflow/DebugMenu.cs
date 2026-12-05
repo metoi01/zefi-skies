@@ -91,7 +91,7 @@ namespace Bendrunner.EditorTools.Workflow
         /// <summary>Oyuncunun hiz egrisiyle verilen mesafeye ulasma suresi (sn); PlayMode testlerindeki TimeToReach ile ayni hesap.</summary>
         public static float TimeToReach(float meters)
         {
-            var curve = new DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds);
+            var curve = PlayerTuning.NewSpeedCurve();
             float t = 0f, d = 0f;
             while (d < meters)
             {

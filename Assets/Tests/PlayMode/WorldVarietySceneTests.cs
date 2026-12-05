@@ -66,7 +66,7 @@ namespace Bendrunner.Tests.Variety
         /// <summary>Hiz egrisiyle kosu mesafesinin (m) ulasildigi kosu suresi (sn).</summary>
         public static float TimeToReach(float meters)
         {
-            DifficultyCurve curve = new DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds);
+            DifficultyCurve curve = PlayerTuning.NewSpeedCurve();
             float t = 0f, d = 0f;
             while (d < meters)
             {

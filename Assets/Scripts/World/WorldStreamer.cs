@@ -45,9 +45,9 @@ namespace Bendrunner.World
         /// <summary>Giris parcasinin basi, oyuncunun bu kadar gerisinde kurulur.</summary>
         public float EntryBehind = 8f;
 
-        public float MinSpeed = DifficultyCurve.DefaultMinSpeed;
-        public float MaxSpeed = 24f;
-        public float RampSeconds = DifficultyCurve.DefaultRampSeconds;
+        public float MinSpeed = PlayerTuning.MinSpeed;
+        public float MaxSpeed = PlayerTuning.MaxSpeedCap;
+        public float RampSeconds = PlayerTuning.RampSeconds;
 
         /// <summary>false: guclendirici dagitilmaz (test/olcum; sonraki Begin'den itibaren).</summary>
         public bool PowerUpsEnabled = true;

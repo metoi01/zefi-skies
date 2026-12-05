@@ -34,9 +34,8 @@ namespace Bendrunner.Tests.World
             public int[] Kinds = new int[8];
         }
 
-        public static Result Simulate(Func<int, ChunkSequencer> makeSequencer, Func<int, IPowerUpPicker> makePicker, float minSpeed)
+        public static Result Simulate(Func<int, ChunkSequencer> makeSequencer, Func<int, IPowerUpPicker> makePicker, DifficultyCurve curve)
         {
-            var curve = new DifficultyCurve(minSpeed, 24f, 210f);
             var r = new Result
             {
                 Phases = new[]
@@ -184,11 +183,14 @@ namespace Bendrunner.Tests.World
         [Test]
         public void Measure_OldVsNewRules()
         {
+            // Iki kural kumesi de oyunun gercek hiz egrisiyle (PlayerTuning.NewSpeedCurve: 12 -> 26 m/sn, 180 sn, ease-out)
+            // olculur. Eski olcum 24 m/sn tavan + 210 sn smoothstep ile kosuyordu (eski kural icin ayrica MinSpeed 10);
+            // karsilastirma yalniz KURALLARI ayirsin diye ikisi de ayni egride. Esikler goreceli (yeni >= eski), sabit sayi yok.
             Result old = Simulate(s => new ChunkSequencer(s, ChunkLibrary.All, true, PassabilityTuning.DefaultSwitchSeconds, false),
-                s => new DecorPicker(), 10f);
-            TestContext.Out.WriteLine("[TEMPO] ESKI ritim (dalga yok, MinSpeed 10; eski sabit yuvalar kaldirildi)\n" + Report(old));
-            Result now = Simulate(s => new ChunkSequencer(s, ChunkLibrary.All), s => new SchedulePicker(s), PlayerTuning.MinSpeed);
-            TestContext.Out.WriteLine("[TEMPO] YENI kural (dalga + PowerUpSchedule), MinSpeed " + PlayerTuning.MinSpeed + "\n" + Report(now));
+                s => new DecorPicker(), PlayerTuning.NewSpeedCurve());
+            TestContext.Out.WriteLine("[TEMPO] ESKI ritim (dalga yok; eski sabit yuvalar kaldirildi), hiz egrisi NewSpeedCurve\n" + Report(old));
+            Result now = Simulate(s => new ChunkSequencer(s, ChunkLibrary.All), s => new SchedulePicker(s), PlayerTuning.NewSpeedCurve());
+            TestContext.Out.WriteLine("[TEMPO] YENI kural (dalga + PowerUpSchedule), hiz egrisi NewSpeedCurve, MinSpeed " + PlayerTuning.MinSpeed + "\n" + Report(now));
             // Yeni ritim: zor sonrasi zor yok, gec oyunda nefes payi eskisinden buyuk.
             foreach (Phase p in now.Phases) Assert.That(p.T2T2, Is.EqualTo(0), p.Name);
             Assert.That(now.Phases[2].BreathDistSum / now.Phases[2].GapSum,

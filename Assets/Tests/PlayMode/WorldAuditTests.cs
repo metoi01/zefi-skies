@@ -494,7 +494,7 @@ namespace Bendrunner.Tests.Variety
         {
             var sb = new StringBuilder();
             sb.AppendLine("bolge | Drop'lu parca / parca | pay");
-            DifficultyCurve curve = new DifficultyCurve(PlayerTuning.MinSpeed, PlayerTuning.MaxSpeedCap, PlayerTuning.RampSeconds);
+            DifficultyCurve curve = PlayerTuning.NewSpeedCurve();
             for (int zone = 1; zone <= 5; zone++)
             {
                 float t = WorldVarietySceneTests.TimeToReach((zone - 1) * ZoneRules.ZoneMeters + 300f);
