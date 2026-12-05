@@ -258,14 +258,14 @@ namespace Bendrunner.Tests.World
         [Test]
         public void TopFace_StaysOutOfTheSageZone_AlsoWhenToonShaded()
         {
-            // PixelToon golge bantlari kose rengini carpar (WorldMaterials: ShadeMid 0,86/0,83/0,92); golgeli ust yuz ve rampa da
+            // PixelToon golge bantlari kose rengini carpar (WorldShade.Mid); golgeli ust yuz ve rampa da
             // adacayi (Accent) RGB bolgesine (uzaklik <= 30) girmemeli: telefon karelerinde pay <= %6 (kare testi).
             Color32 sage = Palette.Accent;
             for (int b = 0; b < ZoneRules.BiomeCount; b++)
             {
                 foreach (Color32 c in new[] { WagonFactory.TopColorFor(b), WagonFactory.RampColorFor(b) })
                 {
-                    Color32 shaded = new Color32((byte)Mathf.RoundToInt(c.r * 0.86f), (byte)Mathf.RoundToInt(c.g * 0.83f), (byte)Mathf.RoundToInt(c.b * 0.92f), 255);
+                    Color32 shaded = new Color32((byte)Mathf.RoundToInt(c.r * WorldShade.Mid.r), (byte)Mathf.RoundToInt(c.g * WorldShade.Mid.g), (byte)Mathf.RoundToInt(c.b * WorldShade.Mid.b), 255);
                     Assert.Greater(Distance(c, sage), 30f, "biyom " + b + " " + Hex(c) + " adacayi disinda");
                     Assert.Greater(Distance(shaded, sage), 30f, "biyom " + b + " " + Hex(c) + " golgeli adacayi disinda");
                 }

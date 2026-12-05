@@ -40,6 +40,20 @@ namespace Bendrunner.Core.Visual
         public static readonly Color32 ObstacleLavender = FromHex("#8E86C9");
         public static readonly Color32 ObstacleDark = FromHex("#6A60A8");
 
+        // Islevsel engel aileleri (govde, koyu kenar, acik serit): renk gorevi soyler. Kapali/kiraz: gec, kapali. Atla/nane-turkuaz:
+        // ustunden atla. Egil/murdum: altindan egil. Firsat/bal: coin rengi (CoinBody/CoinDark) + karamel. Engel boyalari yoldan,
+        // Pufo'dan ve birbirinden ayrik; kenar tonlari her biyomun yolunda >= 3:1 (PaletteFamilyTests).
+        public static readonly Color32 ObstacleCherry = FromHex("#D2506A");
+        public static readonly Color32 ObstacleCherryDark = FromHex("#8C2A48");
+        public static readonly Color32 ObstacleCherryLight = FromHex("#F08A98");
+        public static readonly Color32 ObstacleMint = FromHex("#2E9A8E");
+        public static readonly Color32 ObstacleMintDark = FromHex("#1C6660");
+        public static readonly Color32 ObstacleMintLight = FromHex("#8FD8C8");
+        public static readonly Color32 ObstaclePlum = FromHex("#7656C2");
+        public static readonly Color32 ObstaclePlumDark = FromHex("#463287");
+        public static readonly Color32 ObstaclePlumLight = FromHex("#B8A4EE");
+        public static readonly Color32 ObstacleCaramel = FromHex("#E0904A");
+
         public static readonly Color32 Accent = FromHex("#7FB48F");
 
         // Vagon govde boyalari (biyom basina; WagonFactory.LiveryFor). Yol renklerinden ve vagon ust yuzunden ayrik, adacayindan uzak.
@@ -49,6 +63,7 @@ namespace Bendrunner.Core.Visual
         public static readonly Color32 WagonIce = FromHex("#3F82C4");
         public static readonly Color32 WagonNavy = FromHex("#2B2F72");
         public static readonly Color32 WagonRampWood = FromHex("#B08B66");
+        public static readonly Color32 WagonRampCaramel = FromHex("#C98A55");
         public static readonly Color32 WagonRoofGrey = FromHex("#7A7686");
         public static readonly Color32 WagonRoofGreyNight = FromHex("#8C8898");
         public static readonly Color32 HudText = FromHex("#FFFBF5");

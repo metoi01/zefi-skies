@@ -402,7 +402,7 @@ namespace Bendrunner.Tests.Variety
         {
             WagonFactory.Livery l = WagonFactory.LiveryFor(biome);
             Color32[] family = { l.Body, l.Window, Palette.ObstacleDark, Palette.Shadow, Palette.Ink };
-            Vector3[] shades = { Vector3.one, new Vector3(0.86f, 0.83f, 0.92f), new Vector3(0.66f, 0.62f, 0.78f) };
+            Vector3[] shades = { Vector3.one, new Vector3(WorldShade.Mid.r, WorldShade.Mid.g, WorldShade.Mid.b), new Vector3(WorldShade.Dark.r, WorldShade.Dark.g, WorldShade.Dark.b) };
             foreach (Color32 f in family)
                 foreach (Vector3 k in shades)
                 {
