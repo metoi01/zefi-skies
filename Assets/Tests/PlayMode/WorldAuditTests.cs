@@ -22,7 +22,7 @@ namespace Bendrunner.Tests.Variety
     ///      (timeScale 0) ve kaynaklar kare kare ac/kapa ile olculur (yol, engel, coin, guclendirici, ada, biyom dekoru,
     ///      ambiyans, gokten birakilanlar, Pufo, gok); gorunur renderer sayimi (malzeme, pass, &gt; 300 koseli mesh) ve
     ///      Outlined -&gt; Plain (tek pass) A/B deneyi.
-    ///  (b) Gercek kosu: 0 m'den hiz egrisiyle (12 -&gt; 24 m/sn), bot oynar, kalkan agi acik (temaslar sayilir): bolge varis
+    ///  (b) Gercek kosu: 0 m'den hiz egrisiyle (12 -&gt; 26 m/sn), bot oynar, kalkan agi acik (temaslar sayilir): bolge varis
     ///      sureleri, bolge basina set-piece/bonus payi, temas/olum adayi ve nedenleri (Drop ayri), kare suresi.
     /// Ciktilar BENDRUNNER_SHOTS (yoksa temporaryCachePath) altina audit-a.txt / audit-b.txt ve konsola [AUDIT].
     /// Bu dosya ozellik oncesi surumde de derlenir: yalniz o surumde var olan API'ler kullanilir.

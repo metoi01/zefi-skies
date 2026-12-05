@@ -12,7 +12,9 @@ namespace Bendrunner.World
 
         /// <summary>
         /// Uzun barikat (Block + ObstacleFlags.Tall) collider ve gorsel boyu: yuksek ziplama ayak tepesi (2,2) + Pufo gorsel
-        /// boyu (1,2) + 0,4 pay. Tepede bile Pufo'nun ustu barikatin altinda kalir: "atlanabilir gorunup carpan" engel olmaz.
+        /// boyu (1,2) + 0,4 pay. Yerden ziplamada tepede bile Pufo'nun ustu barikatin altinda kalir: "atlanabilir gorunup carpan" engel olmaz.
+        /// Tasarim notu: guverteden (ayak 2,5) ziplayan oyuncu (JumpV0 5,4: tepe 3,99) uzun barikati ~0,19 m payla, ayagi
+        /// barikat ustunde ~0,39 sn kalarak asabilir; vagon ustu bu kasitli bir cikis yoludur.
         /// Vagon on yuzu ve guverte BlockHeight'ta kalir.
         /// </summary>
         public const float TallBlockHeight = 3.8f;

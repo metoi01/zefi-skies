@@ -602,10 +602,10 @@ namespace Bendrunner.World
         /// <summary>Barikat seridi genisligi (m; yatay olcu) ve egimi (45 derece).</summary>
         public const float TallStripeWidth = 0.62f;
 
-        /// <summary>Barikat "kapali" kiraz ailesi: serit, koyu kenar, acik ton (palet birlesince Palette'e tasinacak).</summary>
-        public static readonly Color32 TallCherry = Palette.FromHex("#D2506A");
-        public static readonly Color32 TallCherryDark = Palette.FromHex("#8C2A48");
-        public static readonly Color32 TallCherryLight = Palette.FromHex("#F08A98");
+        /// <summary>Barikat "kapali" kiraz ailesi: serit, koyu kenar, acik ton (Palette.ObstacleCherry ailesinin takma adlari).</summary>
+        public static readonly Color32 TallCherry = Palette.ObstacleCherry;
+        public static readonly Color32 TallCherryDark = Palette.ObstacleCherryDark;
+        public static readonly Color32 TallCherryLight = Palette.ObstacleCherryLight;
 
         /// <summary>
         /// Barikat kenar bandi rengi: biyomun yol kenari tonu; Nane (yesil kenar) ve Gece (soguk acik mavi kenar, koyu gokte

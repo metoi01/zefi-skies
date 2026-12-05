@@ -81,9 +81,10 @@ namespace Bendrunner.Tests.Variety
             pc.DebugSetRunSeconds(0f);
         }
 
-        private void PlaceTall(float z, int id)
+        // tall false: ayni konumda normal Block (kontrol kolu).
+        private void PlaceTall(float z, int id, bool tall = true)
         {
-            GameObject go = Track(ObstacleFactory.Create(ObstacleKind.Block, 2, true));
+            GameObject go = Track(ObstacleFactory.Create(ObstacleKind.Block, 2, tall));
             go.transform.position = new Vector3(0f, 0f, z);
             ObstacleInfo info = go.GetComponent<ObstacleInfo>();
             info.Id = id;
@@ -152,6 +153,31 @@ namespace Bendrunner.Tests.Variety
             Assert.AreEqual(1, _collided, "guverte yuksekliginden ziplayan uzun barikata carpar (Crash)");
             Assert.AreEqual(0, _stumbles, "ustten giris degil");
             Assert.GreaterOrEqual(hitY, WorldLayout.BlockHeight + 0.3f, "temasta ayak normal Block tepesinin ustunde (Block asilirdi)");
+        }
+
+        // Kontrol kolu: ayni guverte ziplamasi, ayni konum ve zamanlama, ama normal Block: asilir (temas yok, cezasiz gecis).
+        // Boylece onceki testteki Crash'in zamanlamadan degil barikat boyundan geldigi gorulur.
+        // Kirilma (MUTASYON): kutu Tall bayragiyla kurulursa (3,8) ayak tepeye kadar inmeden carpar -> kirmizi.
+        [UnityTest]
+        public IEnumerator DeckHeightJump_SameJump_ClearsNormalBlock()
+        {
+            yield return MakePlayer(PassabilityTuning.DeckTopY);
+            const float blockZ = 20f;
+            PlaceTall(blockZ, 9304, false);
+            float jumpZ = blockZ - PlayerTuning.Radius - _player.forwardSpeed * 0.16f;
+            for (int i = 0; i < 600 && Pos.z < jumpZ; i++) yield return null;
+            InputManager.Inject(InputCommand.Jump);
+            float footAtBlock = -1f;
+            for (int i = 0; i < 180 && Pos.z < blockZ + ChunkLibrary.BlockDepth + 2f; i++)
+            {
+                yield return null;
+                if (Pos.z >= blockZ && footAtBlock < 0f) footAtBlock = Pos.y;
+            }
+            Debug.Log("[TALL] kontrol: normal Block, guverteden ziplama, kutu basinda ayak " + footAtBlock.ToString("0.00") + " m, carpma " + _collided + ", sersemleme " + _stumbles);
+            Assert.Greater(Pos.z, blockZ + ChunkLibrary.BlockDepth, "normal Block gecildi");
+            Assert.AreEqual(0, _collided, "ayni ziplama normal Block'a carpmaz");
+            Assert.AreEqual(0, _stumbles, "sersemleme yok");
+            Assert.GreaterOrEqual(footAtBlock, WorldLayout.BlockHeight + 0.3f, "kutuya varirken ayak Block tepesinin ustunde");
         }
 
         [UnityTest]

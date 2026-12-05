@@ -7,7 +7,7 @@ namespace Bendrunner.Tests.Chunks
     /// <summary>
     /// Tasarim ayari 2026-11-30 (engeller ucaktan dusmeli): Drop bolge 1'den. Ilk 250 m Drop yok; kosunun ilk Drop'u
     /// ogretici kaliptir (tier 0, tek serit, coin izi guvenli seritte); bolge 1'de en cok 4, bolge 2+'da 3 parcada bir.
-    /// Olcum: 400 tohum, 12 -> 24 m/sn rampa (210 sn), bolge 1-6.
+    /// Olcum: 400 tohum, 12 -> 27 m/sn rampa (210 sn), bolge 1-6.
     /// Kirilma (MUTASYON): DropMinZone 3'e geri alinirsa bolge 1'de Drop cikmaz -> kirmizi.
     /// </summary>
     public class DropZoneOneTests

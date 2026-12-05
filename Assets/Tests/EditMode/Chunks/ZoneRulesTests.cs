@@ -334,7 +334,7 @@ namespace Bendrunner.Tests.Chunks
             Assert.Greater(rains, 100);
         }
 
-        // 12 -> 24 m/sn rampa (210 sn), bolge 1-7, 400 tohum; metreler BOLGE KAPISINDA bolunur (tasan metre gercek
+        // 12 -> 26 m/sn rampa (180 sn), bolge 1-7, 400 tohum; metreler BOLGE KAPISINDA bolunur (tasan metre gercek
         // bolgesine yazilir). Her tohum-bolgede bonus payi <= %20 ve bonus + set-piece toplami <= %40.
         // Kirilma (MUTASYON): bonus butce kontrolu kapatilinca bonus assert'i; set-piece kapi kontrolu kaldirilinca toplam
         // assert'i kirmizi.

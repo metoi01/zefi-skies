@@ -7,7 +7,7 @@ namespace Bendrunner.Tests.Score
 {
     /// <summary>
     /// Fever Boost cekirdegi (tasarim ayari 2026-12-01): seviye 1..3 yigma, sure yenileme, 2x dolum, seviye 3 bonusu,
-    /// carpan tablosu ve tavan, hiz tablosu ve gecilebilirlik siniri min(1,3 v, 31,2), FeverBoost yay/kopru/uyari.
+    /// carpan tablosu ve tavan, hiz tablosu ve gecilebilirlik siniri min(1,3 v, 35,1), FeverBoost yay/kopru/uyari.
     /// </summary>
     public class FeverBoostCoreTests
     {

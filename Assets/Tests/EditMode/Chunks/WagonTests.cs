@@ -244,7 +244,7 @@ namespace Bendrunner.Tests.Chunks
 
         // Kural "gecilebilir" derse bagimsiz benzetim (yukseklikli PlayerSim) de yasamali; tuzaklar dahil.
         // Kirilma (MUTASYON 2): CanBoard "yalniz rampadan, ayni seritten" yerine hep true donerse kural rampasiz vagona yandan
-        // binisi gecilebilir sayar; benzetimde 2,5 m yan yuze ziplanamaz (tepe 1,83) -&gt; olum -&gt; kirmizi.
+        // binisi gecilebilir sayar; benzetimde 2,5 m yan yuze ziplanamaz (tepe 1,49) -&gt; olum -&gt; kirmizi.
         [Test]
         public void Sim_RulesPassableImpliesAlive_WagonChunksAndTraps()
         {
