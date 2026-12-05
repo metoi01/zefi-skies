@@ -12,7 +12,7 @@ namespace Bendrunner.Fever
     ///
     /// (a) Hiz: oran yayi SoftSlowHeavy ("agir ama hafif": m 3, k 224, c 45; f ~1,37 Hz, zeta ~0,87, asmasi ~%0,3)
     ///     hedef FeverSpeedBoostFor(seviye) (0 / 0,10 / 0,15 / 0,20); Fever bitince ayni yayla 0'a doner. Sinir:
-    ///     FeverSpeed.Apply (min(1,3 v_taban, 31,2)). Elle sure yok.
+    ///     FeverSpeed.Apply (min(1,3 v_taban, 35,1)). Elle sure yok.
     /// (b) Dokunulmazlik: seviye &gt; 0 iken ve Fever sonrasi hiz yayi tabana donene dek engel temasi ceza vermez (Bump: FeverEvents.Bumped -&gt; kamera durtusu).
     ///     Gap: Fever'da zemin varmis gibi (BridgeGap); Fever o an bir Gap ustunde biterse kopru Gap bitene dek surer.
     ///     Rampasiz vagon onu: Fever'da on yuz temasi ceza vermez ve zemin kurali Pufo'yu tek karede guverteye alir (gorunur

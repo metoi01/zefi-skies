@@ -214,7 +214,7 @@ namespace Bendrunner.Tests.Fever
         // ---------------------------------------------------------------- hiz
 
         // KIRILIR: hiz yayla degil sicramayla yukselirse, seviye oranina yerlesmezse, Fever bitince donmezse ya da
-        // sinir min(1,3 v, 31,2) asilirsa.
+        // sinir min(1,3 v, 35,1) asilirsa.
         [UnityTest]
         public IEnumerator Speed_RisesBySpring_Capped_AndReturns()
         {

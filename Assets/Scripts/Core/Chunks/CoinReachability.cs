@@ -33,7 +33,7 @@ namespace Bendrunner.Core.Chunks
     ///  - Vagon: zemin GroundField.HeightAt; yerde 45 dereceden dik yukselis on yuz (olum), rampa egiminden hizli
     ///    alcalis dusus; havadan inis yalniz ustten; yandan guverte kolonuna giris (SideReach = DeckHalfWidth + Radius
     ///    icinde, ayak ust yuzun altinda, yaklasiyor) olum.
-    ///  - Engeller (WorldLayout olculeri): kutu yarim genislik ObstacleWidth / 2 + oyuncu Radius; Block/Drop 0-BlockHeight,
+    ///  - Engeller (WorldLayout olculeri): kutu yarim genislik ObstacleWidth / 2 + oyuncu Radius; Block/Drop 0-BlockHeight (Tall Block: 0-TallBlockHeight),
     ///    Low 0-LowHeight, High/Tunnel HighBottom-HighTop; SwingBar FinalKind konumunda; MovingBlock IKI seritte birden
     ///    (temkinli); Tunnel yan duvari; Gap seridinde yerde olum.
     ///  - Alim: oyuncu kapsulu (Radius, boy StandHeight/SlideHeight) ile coin tetik kuresi (CoinTriggerRadius) arasi

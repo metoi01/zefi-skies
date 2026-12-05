@@ -18,7 +18,7 @@ namespace Bendrunner.Tests.Chunks
 
         // ---- (2) kanit hizi ----
 
-        // Ust kanit hizi: v <= 20 ise min(1,3 v, 31,2) (BoostPad hiz verir), degilse 24 (kosu tavani).
+        // Ust kanit hizi: v <= 20 ise min(1,3 v, 35,1) (BoostPad hiz verir), degilse 27 (kosu tavani).
         [Test]
         public void ProofSpeeds_UpperSpeedExistsInGame()
         {
@@ -37,8 +37,8 @@ namespace Bendrunner.Tests.Chunks
             for (int i = 0; i < expected.Length; i++) Assert.AreEqual(expected[i], actual[i], 1e-3f);
         }
 
-        // Dongude (bolge 6-7, 12 -> 24 rampasi) MovingBlock en az 1/bolge; SpringPad ve Ramp sayilari raporlanir.
-        // Kirilma (MUTASYON): ust kanit hizi eski kurala (min(1,3 v, 31,2)) donerse MovingBlock dongude 0 olur.
+        // Dongude (bolge 6-7, 12 -> 26 rampasi) MovingBlock en az 1/bolge; SpringPad ve Ramp sayilari raporlanir.
+        // Kirilma (MUTASYON): ust kanit hizi eski kurala (min(1,3 v, tavan)) donerse MovingBlock dongude 0 olur.
         [Test]
         public void Loop_NewMechanicsStillAppear()
         {

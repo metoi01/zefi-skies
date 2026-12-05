@@ -299,7 +299,7 @@ namespace Bendrunner.Tests.Wagon
             }
         }
 
-        // ---- ustte ziplama: tepe 2,5 + 1,83, guverteye iner ----
+        // ---- ustte ziplama: tepe 2,5 + 1,49, guverteye iner ----
 
         [UnityTest]
         public IEnumerator JumpOnDeck_ApexAboveDeck_LandsOnDeck()

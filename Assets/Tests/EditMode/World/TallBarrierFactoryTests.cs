@@ -114,7 +114,7 @@ namespace Bendrunner.Tests.World
                 trims.Add(trim);
                 var allowed = new HashSet<Color32>
                 {
-                    Palette.RoadCream, ObstacleFactory.TallCherry, ObstacleFactory.TallCherryDark, ObstacleFactory.TallCherryLight, DecorFactory.Tone(Palette.WagonWood, 0.92f), DecorFactory.Tone(Palette.WagonWood, 1.08f),
+                    Palette.RoadCream, Palette.ObstacleCherry, Palette.ObstacleCherryDark, Palette.ObstacleCherryLight, DecorFactory.Tone(Palette.WagonWood, 0.92f), DecorFactory.Tone(Palette.WagonWood, 1.08f),
                     Palette.CoinBody, Palette.CoinLight, Palette.CoinDark, trim
                 };
                 var seen = new HashSet<Color32>();
